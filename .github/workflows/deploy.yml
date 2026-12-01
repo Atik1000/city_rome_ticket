@@ -1,0 +1,27 @@
+# Manual deploy to the VPS from GitHub's servers (a different IP from your machine).
+# Runs the same scripts/deploy.sh. Needs the repo secret VPS_PASS
+# (GitHub → Settings → Secrets and variables → Actions → New repository secret).
+# Start it from GitHub → Actions → Deploy → Run workflow.
+name: Deploy
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install sshpass and rsync
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq sshpass rsync
+
+      - name: Deploy
+        env:
+          VPS_PASS: ${{ secrets.VPS_PASS }}
+        run: ./scripts/deploy.sh
