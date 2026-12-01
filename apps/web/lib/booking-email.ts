@@ -1,7 +1,7 @@
 import nodemailer from "nodemailer";
 
 /** Where new-booking notifications go. Override with BOOKING_NOTIFY_EMAIL (comma-separated for several). */
-const NOTIFY_TO = process.env.BOOKING_NOTIFY_EMAIL || "contactwnoor@gmail.com";
+const NOTIFY_TO = process.env.BOOKING_NOTIFY_EMAIL || "iconicrometours@gmail.com";
 
 /** WhatsApp number shown to customers in their confirmation email (same as the site footer). */
 const SUPPORT_WHATSAPP = process.env.SUPPORT_WHATSAPP || "+39 371 046 2213";
