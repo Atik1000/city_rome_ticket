@@ -833,7 +833,6 @@ export function BookingFormModal({ open, onOpenChange, booking, onSaved }: Booki
                                                     { label: 'Child', key: 'children', max: selectedTour.max_children, age: `${selectedTour.child_age_min}-${selectedTour.child_age_max}` },
                                                     { label: 'Infant', key: 'infants', max: selectedTour.max_infants, age: `${selectedTour.infant_age_min}-${selectedTour.infant_age_max}` },
                                                     { label: 'Youth', key: 'youths', max: selectedTour.max_youth, age: `${selectedTour.youth_age_min}-${selectedTour.youth_age_max}` },
-                                                    { label: 'Student EU', key: 'students', max: selectedTour.max_student_eu, age: `${selectedTour.student_eu_age_min}-${selectedTour.student_eu_age_max}` }
                                                 ].map((item) => (
                                                     item.max > 0 && (
                                                         <div key={item.key} className="p-4 rounded-2xl bg-secondary/20 border border-border/30 flex flex-col gap-3">
@@ -1012,7 +1011,6 @@ export function BookingFormModal({ open, onOpenChange, booking, onSaved }: Booki
                                                         { label: 'Children', count: counts.children, price: selectedTour?.price_child },
                                                         { label: 'Infants', count: counts.infants, price: selectedTour?.price_infant },
                                                         { label: 'Youths', count: counts.youths, price: selectedTour?.price_youth },
-                                                        { label: 'Students', count: counts.students, price: selectedTour?.price_student_eu }
                                                     ].map((item, i) => (
                                                         item.count > 0 && (
                                                             <div key={i} className="flex justify-between items-center">

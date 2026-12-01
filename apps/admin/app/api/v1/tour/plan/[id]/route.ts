@@ -7,6 +7,7 @@ import {
   badRequest,
   notFound,
   tourDataFromPayload,
+  tourPayloadErrors,
   tourInclude,
 } from "../../../_lib/helpers";
 
@@ -35,6 +36,9 @@ export async function PATCH(req: Request, { params }: Ctx) {
 
   const payload = (await req.json().catch(() => null)) as Record<string, unknown> | null;
   if (!payload) return badRequest({ detail: "Invalid request body." });
+
+  const errors = tourPayloadErrors(payload, false);
+  if (Object.keys(errors).length) return badRequest(errors);
 
   const data = tourDataFromPayload(payload);
   if (Array.isArray(payload.image_ids)) {

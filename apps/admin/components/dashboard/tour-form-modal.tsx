@@ -14,7 +14,8 @@ import {
     X,
     MapPin,
     Edit2,
-    Landmark
+    Landmark,
+    UserRound
 } from 'lucide-react'
 import { ModalHeader, AlertModalHeader } from '@/components/dashboard/modal-header'
 import { Button } from '@/components/ui/button'
@@ -34,7 +35,7 @@ import {
     AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
-import { createTourPlan, updateTourPlan, uploadTourImage, deleteTourImage, TourImage, TourLocation, TourPlan, createTourLocation, updateTourLocation, deleteTourLocation } from '@/app/lib/api'
+import { createTourPlan, updateTourPlan, uploadTourImage, deleteTourImage, TourImage, TourPlan } from '@/app/lib/api'
 import { getCookie } from '@/app/lib/cookies'
 
 interface TourFormModalProps {
@@ -60,9 +61,11 @@ const initialFormState = {
     price_youth: '',
     youth_age_min: '' as any,
     youth_age_max: '' as any,
-    price_student_eu: '',
-    student_eu_age_min: '' as any,
-    student_eu_age_max: '' as any,
+    meeting_location_line: '',
+    meeting_location_description: '',
+    contact_name: '',
+    contact_whatsapp: '',
+    contact_email: '',
     skip_the_line: true,
     free_cancellation: true,
     pickup_included: false,
@@ -85,14 +88,6 @@ export function TourFormModal({ open, onOpenChange, tour, onSaved }: TourFormMod
     const [uploadedImages, setUploadedImages] = useState<TourImage[]>([])
     const [isUploading, setIsUploading] = useState(false)
     const [deletingImageId, setDeletingImageId] = useState<number | null>(null)
-
-    // Location State
-    const [uploadedLocations, setUploadedLocations] = useState<TourLocation[]>([])
-    const [isLocationModalOpen, setIsLocationModalOpen] = useState(false)
-    const [isProcessingLocation, setIsProcessingLocation] = useState(false)
-    const [deletingLocationId, setDeletingLocationId] = useState<number | null>(null)
-    const [editingLocation, setEditingLocation] = useState<TourLocation | null>(null)
-    const [locationForm, setLocationForm] = useState({ name: '', description: '' })
 
     // Form State
     const [formData, setFormData] = useState({ ...initialFormState })
@@ -127,9 +122,11 @@ export function TourFormModal({ open, onOpenChange, tour, onSaved }: TourFormMod
                 price_youth: tour.price_youth || '',
                 youth_age_min: tour.youth_age_min ?? '',
                 youth_age_max: tour.youth_age_max ?? '',
-                price_student_eu: tour.price_student_eu || '',
-                student_eu_age_min: tour.student_eu_age_min ?? '',
-                student_eu_age_max: tour.student_eu_age_max ?? '',
+                meeting_location_line: tour.meeting_location_line || '',
+                meeting_location_description: tour.meeting_location_description || '',
+                contact_name: tour.contact_name || '',
+                contact_whatsapp: tour.contact_whatsapp || '',
+                contact_email: tour.contact_email || '',
                 skip_the_line: tour.skip_the_line ?? true,
                 free_cancellation: tour.free_cancellation ?? true,
                 pickup_included: tour.pickup_included ?? false,
@@ -143,7 +140,6 @@ export function TourFormModal({ open, onOpenChange, tour, onSaved }: TourFormMod
             setNotAllowed(tour.not_allowed || [])
             setKnowBeforeYouGo(tour.know_before_you_go || [])
             setUploadedImages(tour.images || [])
-            setUploadedLocations(tour.locations || [])
         } else {
             setFormData({ ...initialFormState })
             setHighlights([])
@@ -165,28 +161,12 @@ export function TourFormModal({ open, onOpenChange, tour, onSaved }: TourFormMod
                 setUploadedImages([])
             }
 
-            const savedLocations = localStorage.getItem('tour_uploaded_locations')
-            if (savedLocations) {
-                try {
-                    setUploadedLocations(JSON.parse(savedLocations))
-                } catch (e) {
-                    console.error("Failed to parse saved locations", e)
-                    setUploadedLocations([])
-                }
-            } else {
-                setUploadedLocations([])
-            }
         }
     }, [open, tour])
 
     const updateLocalStorage = (images: TourImage[]) => {
         if (isEditMode) return
         localStorage.setItem('tour_uploaded_images', JSON.stringify(images))
-    }
-
-    const updateLocationLocalStorage = (locations: TourLocation[]) => {
-        if (isEditMode) return
-        localStorage.setItem('tour_uploaded_locations', JSON.stringify(locations))
     }
 
     // Helper for adding to arrays
@@ -223,8 +203,6 @@ export function TourFormModal({ open, onOpenChange, tour, onSaved }: TourFormMod
                 infant_age_max: parseNumber(formData.infant_age_max),
                 youth_age_min: parseNumber(formData.youth_age_min),
                 youth_age_max: parseNumber(formData.youth_age_max),
-                student_eu_age_min: parseNumber(formData.student_eu_age_min),
-                student_eu_age_max: parseNumber(formData.student_eu_age_max),
                 duration_days: parseNumber(formData.duration_days),
                 highlights,
                 includes,
@@ -232,8 +210,7 @@ export function TourFormModal({ open, onOpenChange, tour, onSaved }: TourFormMod
                 not_suitable_for: notSuitableFor,
                 not_allowed: notAllowed,
                 know_before_you_go: knowBeforeYouGo,
-                image_ids: uploadedImages.map(img => img.id),
-                location_ids: uploadedLocations.map(loc => loc.id)
+                image_ids: uploadedImages.map(img => img.id)
             }
 
             if (tour) {
@@ -241,7 +218,6 @@ export function TourFormModal({ open, onOpenChange, tour, onSaved }: TourFormMod
             } else {
                 await createTourPlan(token, payload)
                 localStorage.removeItem('tour_uploaded_images')
-                localStorage.removeItem('tour_uploaded_locations')
             }
             setSuccessDialogOpen(true)
         } catch (err: any) {
@@ -385,66 +361,6 @@ export function TourFormModal({ open, onOpenChange, tour, onSaved }: TourFormMod
         }
     }
 
-    const handleLocationSave = async () => {
-        if (!locationForm.name.trim()) return
-
-        const token = getCookie('access_token')
-        if (!token) return
-
-        setIsProcessingLocation(true)
-        try {
-            if (editingLocation) {
-                const updated = await updateTourLocation(token, editingLocation.id, locationForm)
-                const newLocations = uploadedLocations.map(loc => loc.id === updated.id ? updated : loc)
-                setUploadedLocations(newLocations)
-                updateLocationLocalStorage(newLocations)
-            } else {
-                const created = await createTourLocation(token, locationForm)
-                const newLocations = [...uploadedLocations, created]
-                setUploadedLocations(newLocations)
-                updateLocationLocalStorage(newLocations)
-            }
-            setIsLocationModalOpen(false)
-            setEditingLocation(null)
-            setLocationForm({ name: '', description: '' })
-        } catch (err: any) {
-            setErrorDialog({
-                isOpen: true,
-                title: 'Location Error',
-                message: err.name ? `Name: ${err.name[0]}` : 'Failed to save location.'
-            })
-        } finally {
-            setIsProcessingLocation(false)
-        }
-    }
-
-    const handleLocationDelete = async (id: number) => {
-        const token = getCookie('access_token')
-        if (!token) return
-
-        setDeletingLocationId(id)
-        try {
-            await deleteTourLocation(token, id)
-            const filteredLocations = uploadedLocations.filter(loc => loc.id !== id)
-            setUploadedLocations(filteredLocations)
-            updateLocationLocalStorage(filteredLocations)
-        } catch (err: any) {
-            setErrorDialog({
-                isOpen: true,
-                title: 'Delete Error',
-                message: 'Failed to delete location from the server.'
-            })
-        } finally {
-            setDeletingLocationId(null)
-        }
-    }
-
-    const openEditLocation = (loc: TourLocation) => {
-        setEditingLocation(loc)
-        setLocationForm({ name: loc.name, description: loc.description })
-        setIsLocationModalOpen(true)
-    }
-
     return (
         <>
             <Dialog open={open} onOpenChange={onOpenChange}>
@@ -572,67 +488,78 @@ export function TourFormModal({ open, onOpenChange, tour, onSaved }: TourFormMod
                                 )}
                             </div>
 
-                            {/* Location Section */}
+                            {/* Meeting Point */}
                             <div className="space-y-4 pt-4 border-t border-border">
-                                <div className="flex items-center justify-between">
-                                    <Label className="text-lg font-bold flex items-center gap-2">
-                                        <MapPin className="text-primary" size={20} />
-                                        Tour Locations
-                                    </Label>
-                                    <Button
-                                        type="button"
-                                        onClick={() => {
-                                            setEditingLocation(null)
-                                            setLocationForm({ name: '', description: '' })
-                                            setIsLocationModalOpen(true)
-                                        }}
-                                        className="cursor-pointer bg-primary hover:bg-primary/90 text-primary-foreground text-xs h-8"
-                                    >
-                                        <Plus className="mr-1" size={14} />
-                                        Add Location
-                                    </Button>
+                                <Label className="text-lg font-bold flex items-center gap-2">
+                                    <MapPin className="text-primary" size={20} />
+                                    Meeting Location Point
+                                </Label>
+                                <div className="space-y-2">
+                                    <Label htmlFor="meeting-line">Location line</Label>
+                                    <Input
+                                        id="meeting-line"
+                                        placeholder="e.g. Piazza del Colosseo, 1, 00184 Roma RM"
+                                        value={formData.meeting_location_line}
+                                        onChange={e => setFormData({ ...formData, meeting_location_line: e.target.value })}
+                                        className="border-border"
+                                    />
                                 </div>
+                                <div className="space-y-2">
+                                    <Label htmlFor="meeting-description">Description</Label>
+                                    <Textarea
+                                        id="meeting-description"
+                                        placeholder="e.g. Meet your guide by the Arch of Constantine, look for the red umbrella."
+                                        value={formData.meeting_location_description}
+                                        onChange={e => setFormData({ ...formData, meeting_location_description: e.target.value })}
+                                        className="border-border min-h-[90px]"
+                                    />
+                                </div>
+                            </div>
 
-                                <div className="grid grid-cols-1 gap-3">
-                                    {uploadedLocations.length > 0 ? (
-                                        uploadedLocations.map((loc) => (
-                                            <Card key={loc.id} className="flex items-center justify-between p-3 bg-secondary/50 border-border group">
-                                                <div className="flex-1">
-                                                    <Badge className="mb-1 bg-primary/20 text-primary hover:bg-primary/30 border-none">{loc.name}</Badge>
-                                                    <p className="text-xs text-muted-foreground line-clamp-1">{loc.description}</p>
-                                                </div>
-                                                <div className="flex items-center gap-2 ml-4">
-                                                    <Button
-                                                        type="button"
-                                                        variant="ghost"
-                                                        size="icon"
-                                                        onClick={() => openEditLocation(loc)}
-                                                        className="cursor-pointer h-8 w-8 text-primary hover:text-primary hover:bg-primary/10"
-                                                    >
-                                                        <Edit2 size={14} />
-                                                    </Button>
-                                                    <Button
-                                                        type="button"
-                                                        variant="ghost"
-                                                        size="icon"
-                                                        disabled={deletingLocationId === loc.id}
-                                                        onClick={() => handleLocationDelete(loc.id)}
-                                                        className="cursor-pointer h-8 w-8 text-destructive hover:text-destructive hover:bg-destructive/10"
-                                                    >
-                                                        {deletingLocationId === loc.id ? (
-                                                            <Loader2 size={14} className="animate-spin" />
-                                                        ) : (
-                                                            <X size={14} />
-                                                        )}
-                                                    </Button>
-                                                </div>
-                                            </Card>
-                                        ))
-                                    ) : (
-                                        <div className="text-center py-6 border-2 border-dashed border-border rounded-lg bg-card/20 text-muted-foreground text-sm">
-                                            No locations added yet. Click "Add Location" to start.
-                                        </div>
-                                    )}
+                            {/* Contact Person */}
+                            <div className="space-y-4 pt-4 border-t border-border">
+                                <Label className="text-lg font-bold flex items-center gap-2">
+                                    <UserRound className="text-primary" size={20} />
+                                    Contact Person
+                                </Label>
+                                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                    <div className="space-y-2">
+                                        <Label htmlFor="contact-name">Name</Label>
+                                        <Input
+                                            id="contact-name"
+                                            required
+                                            placeholder="e.g. Marco Rossi"
+                                            value={formData.contact_name}
+                                            onChange={e => setFormData({ ...formData, contact_name: e.target.value })}
+                                            className="border-border"
+                                        />
+                                    </div>
+                                    <div className="space-y-2">
+                                        <Label htmlFor="contact-whatsapp">WhatsApp</Label>
+                                        <Input
+                                            id="contact-whatsapp"
+                                            required
+                                            type="tel"
+                                            pattern="^\+?[0-9\s().\-]{7,20}$"
+                                            title="Phone number with country code, e.g. +39 333 123 4567"
+                                            placeholder="e.g. +39 333 123 4567"
+                                            value={formData.contact_whatsapp}
+                                            onChange={e => setFormData({ ...formData, contact_whatsapp: e.target.value })}
+                                            className="border-border"
+                                        />
+                                    </div>
+                                    <div className="space-y-2">
+                                        <Label htmlFor="contact-email">Email</Label>
+                                        <Input
+                                            id="contact-email"
+                                            required
+                                            type="email"
+                                            placeholder="e.g. marco@iconicrometours.com"
+                                            value={formData.contact_email}
+                                            onChange={e => setFormData({ ...formData, contact_email: e.target.value })}
+                                            className="border-border"
+                                        />
+                                    </div>
                                 </div>
                             </div>
 
@@ -649,10 +576,14 @@ export function TourFormModal({ open, onOpenChange, tour, onSaved }: TourFormMod
                                         </h3>
                                         <div className="grid grid-cols-2 gap-4">
                                             <div className="space-y-1">
-                                                <Label className="text-xs">Price ($)</Label>
+                                                <Label className="text-xs">Price (€)</Label>
                                                 <Input
                                                     type="text"
                                                     placeholder="e.g. 0.00"
+                                                    required
+                                                    inputMode="decimal"
+                                                    pattern="^\d+(\.\d{1,2})?$"
+                                                    title="Price, e.g. 59 or 59.00"
                                                     value={formData.price_adult}
                                                     onChange={e => setFormData({ ...formData, price_adult: e.target.value })}
                                                     className="bg-background border-border"
@@ -663,6 +594,7 @@ export function TourFormModal({ open, onOpenChange, tour, onSaved }: TourFormMod
                                                 <Input
                                                     type="number"
                                                     placeholder="e.g. 18"
+                                                    required
                                                     value={formData.adult_age_min}
                                                     onChange={e => setFormData({ ...formData, adult_age_min: e.target.value })}
                                                     className="bg-background border-border"
@@ -673,6 +605,7 @@ export function TourFormModal({ open, onOpenChange, tour, onSaved }: TourFormMod
                                                 <Input
                                                     type="number"
                                                     placeholder="e.g. 99"
+                                                    required
                                                     value={formData.adult_age_max}
                                                     onChange={e => setFormData({ ...formData, adult_age_max: e.target.value })}
                                                     className="bg-background border-border"
@@ -686,7 +619,7 @@ export function TourFormModal({ open, onOpenChange, tour, onSaved }: TourFormMod
                                         <h3 className="font-bold text-foreground">Children</h3>
                                         <div className="grid grid-cols-2 gap-4">
                                             <div className="space-y-1">
-                                                <Label className="text-xs">Price ($)</Label>
+                                                <Label className="text-xs">Price (€)</Label>
                                                 <Input type="text"
                                                     placeholder="e.g. 0.00"
                                                     value={formData.price_child}
@@ -720,7 +653,7 @@ export function TourFormModal({ open, onOpenChange, tour, onSaved }: TourFormMod
                                         <h3 className="font-bold text-foreground">Infants</h3>
                                         <div className="grid grid-cols-2 gap-4">
                                             <div className="space-y-1">
-                                                <Label className="text-xs">Price ($)</Label>
+                                                <Label className="text-xs">Price (€)</Label>
                                                 <Input type="text"
                                                     placeholder="e.g. 0.00"
                                                     value={formData.price_infant}
@@ -754,7 +687,7 @@ export function TourFormModal({ open, onOpenChange, tour, onSaved }: TourFormMod
                                         <h3 className="font-bold text-foreground">Youth</h3>
                                         <div className="grid grid-cols-2 gap-4">
                                             <div className="space-y-1">
-                                                <Label className="text-xs">Price ($)</Label>
+                                                <Label className="text-xs">Price (€)</Label>
                                                 <Input type="text"
                                                     placeholder="e.g. 0.00"
                                                     value={formData.price_youth}
@@ -783,39 +716,6 @@ export function TourFormModal({ open, onOpenChange, tour, onSaved }: TourFormMod
                                         </div>
                                     </Card>
 
-                                    {/* EU Students */}
-                                    <Card className="p-4 border-border bg-card/50 shadow-sm space-y-4">
-                                        <h3 className="font-bold text-foreground">Students (EU)</h3>
-                                        <div className="grid grid-cols-2 gap-4">
-                                            <div className="space-y-1">
-                                                <Label className="text-xs">Price ($)</Label>
-                                                <Input type="text"
-                                                    placeholder="e.g. 0.00"
-                                                    value={formData.price_student_eu}
-                                                    onChange={e => setFormData({ ...formData, price_student_eu: e.target.value })}
-                                                    className="bg-background border-border"
-                                                />
-                                            </div>
-                                            <div className="space-y-1">
-                                                <Label className="text-xs">Min Age</Label>
-                                                <Input type="number"
-                                                    placeholder="e.g. 18"
-                                                    value={formData.student_eu_age_min}
-                                                    onChange={e => setFormData({ ...formData, student_eu_age_min: e.target.value })}
-                                                    className="bg-background border-border"
-                                                />
-                                            </div>
-                                            <div className="space-y-1">
-                                                <Label className="text-xs">Max Age</Label>
-                                                <Input type="number"
-                                                    placeholder="e.g. 26"
-                                                    value={formData.student_eu_age_max}
-                                                    onChange={e => setFormData({ ...formData, student_eu_age_max: e.target.value })}
-                                                    className="bg-background border-border"
-                                                />
-                                            </div>
-                                        </div>
-                                    </Card>
                                 </div>
                             </div>
 
@@ -956,56 +856,6 @@ export function TourFormModal({ open, onOpenChange, tour, onSaved }: TourFormMod
                             </Button>
                         </DialogFooter>
                     </form>
-                </DialogContent>
-            </Dialog>
-
-            {/* Location Modal */}
-            <Dialog open={isLocationModalOpen} onOpenChange={setIsLocationModalOpen}>
-                <DialogContent className="max-w-md border-primary/20">
-                    <ModalHeader
-                        icon={MapPin}
-                        title={editingLocation ? 'Update Location' : 'Add New Location'}
-                    />
-                    <div className="space-y-4 py-4">
-                        <div className="space-y-2">
-                            <Label htmlFor="loc-name">Location Name</Label>
-                            <Input
-                                id="loc-name"
-                                placeholder="e.g. History Museum"
-                                value={locationForm.name}
-                                onChange={e => setLocationForm({ ...locationForm, name: e.target.value })}
-                                className="border-border bg-background"
-                            />
-                        </div>
-                        <div className="space-y-2">
-                            <Label htmlFor="loc-desc">Description</Label>
-                            <Textarea
-                                id="loc-desc"
-                                placeholder="Short details about this location..."
-                                value={locationForm.description}
-                                onChange={e => setLocationForm({ ...locationForm, description: e.target.value })}
-                                className="border-border bg-background min-h-[100px]"
-                            />
-                        </div>
-                    </div>
-                    <DialogFooter>
-                        <Button
-                            type="button"
-                            variant="outline"
-                            onClick={() => setIsLocationModalOpen(false)}
-                            className="cursor-pointer border-border hover:bg-secondary"
-                        >
-                            Cancel
-                        </Button>
-                        <Button
-                            type="button"
-                            onClick={handleLocationSave}
-                            disabled={isProcessingLocation || !locationForm.name.trim()}
-                            className="cursor-pointer bg-primary hover:bg-primary/90 text-primary-foreground min-w-[100px]"
-                        >
-                            {isProcessingLocation ? <Loader2 size={16} className="animate-spin" /> : (editingLocation ? 'Update' : 'Add Location')}
-                        </Button>
-                    </DialogFooter>
                 </DialogContent>
             </Dialog>
 

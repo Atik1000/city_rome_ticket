@@ -1,5 +1,6 @@
 "use client"
 
+import { MAX_TICKETS_PER_CATEGORY } from "@/lib/tickets"
 import { useEffect, useState, useRef } from "react"
 import { toast } from "sonner"
 import Link from "next/link"
@@ -49,6 +50,8 @@ import {
     AlertCircle
 } from "lucide-react"
 import { useRouter } from "next/navigation"
+import { useAppDispatch } from "@/lib/hooks"
+import { fetchCartCount } from "@/lib/features/cart/cartSlice"
 
 // --- Components Copied from tour-detail-page/tour-availability-page ---
 
@@ -311,29 +314,6 @@ function TravelerCounter({
                 </div>
             )}
 
-            {/* Student UE */}
-            {(tour as any).max_student_eu > 0 && (
-                <div className="mb-4">
-                    <label className="block text-sm font-semibold text-gray-900 mb-2">
-                        Student EU <span className="text-gray-600 font-normal text-xs">(Age {(tour as any).student_eu_age_min}-{(tour as any).student_eu_age_max})</span>
-                    </label>
-                    <div className="flex items-center gap-4">
-                        <button
-                            onClick={() => onUpdateCount('students', -1, (tour as any).max_student_eu)}
-                            className="p-2 hover:bg-cream rounded-full border border-ink/20 transition-colors cursor-pointer"
-                        >
-                            <Minus size={16} className="text-gray-600" />
-                        </button>
-                        <span className="text-lg font-semibold text-gray-900 w-6 text-center">{counts.students}</span>
-                        <button
-                            onClick={() => onUpdateCount('students', 1, (tour as any).max_student_eu)}
-                            className="p-2 hover:bg-cream rounded-full border border-ink/20 transition-colors cursor-pointer"
-                        >
-                            <Plus size={16} className="text-gray-600" />
-                        </button>
-                    </div>
-                </div>
-            )}
 
         </div>
     )
@@ -350,6 +330,7 @@ interface EnhancedCartItem extends CartItem {
 
 export default function CartPage() {
     const router = useRouter()
+    const dispatch = useAppDispatch()
     const [cartItems, setCartItems] = useState<EnhancedCartItem[]>([])
     const [loading, setLoading] = useState(true)
     const [subtotal, setSubtotal] = useState(0)
@@ -424,6 +405,17 @@ export default function CartPage() {
             }
 
             const cartResponse = await getCart(ids)
+
+            // Items whose 30-minute hold lapsed were reset on the server; forget them.
+            const alive = cartResponse.results.map(i => i.id)
+            if (alive.length !== ids.length) {
+                if (alive.length) localStorage.setItem('cartItemId', alive.join(','))
+                else localStorage.removeItem('cartItemId')
+                dispatch(fetchCartCount())
+                toast.warning(alive.length
+                    ? "Some tours were removed from your cart because 30 minutes passed."
+                    : "Your cart was reset because 30 minutes passed.")
+            }
 
             // Enrich items with tour details
             const enrichedItems = await Promise.all(cartResponse.results.map(async (item) => {
@@ -624,7 +616,7 @@ export default function CartPage() {
     const handleUpdateCount = (key: string, delta: number, max: number) => {
         setEditCounts((prev: any) => ({
             ...prev,
-            [key]: Math.max(0, Math.min(prev[key] + delta, max))
+            [key]: Math.max(0, Math.min(prev[key] + delta, max, MAX_TICKETS_PER_CATEGORY))
         }))
     }
 
@@ -715,10 +707,15 @@ export default function CartPage() {
                                                             {[
                                                                 item.num_adults > 0 ? `${item.num_adults} adult${item.num_adults > 1 ? 's' : ''}` : '',
                                                                 item.num_children > 0 ? `${item.num_children} child${item.num_children > 1 ? 'ren' : ''}` : '',
-                                                                item.num_infants > 0 ? `${item.num_infants} infant${item.num_infants > 1 ? 's' : ''}` : ''
+                                                                item.num_infants > 0 ? `${item.num_infants} infant${item.num_infants > 1 ? 's' : ''}` : '',
+                                                                item.num_youth > 0 ? `${item.num_youth} youth` : ''
                                                             ].filter(Boolean).join(', ')}
                                                         </span>
                                                     </div>
+
+                                                    {item.expires_at && (
+                                                        <HoldCountdown expiresAt={item.expires_at} onExpire={loadCart} />
+                                                    )}
                                                 </>
                                             )}
 
@@ -976,5 +973,37 @@ export default function CartPage() {
             <Footer />
 
         </div>
+    )
+}
+
+/** "Tickets reserved for mm:ss" — when it hits zero the cart reloads and the item is gone. */
+function HoldCountdown({ expiresAt, onExpire }: { expiresAt: string; onExpire: () => void }) {
+    const end = new Date(expiresAt).getTime()
+    const [left, setLeft] = useState(() => Math.max(0, end - Date.now()))
+    const fired = useRef(false)
+
+    useEffect(() => {
+        const t = setInterval(() => {
+            const ms = Math.max(0, end - Date.now())
+            setLeft(ms)
+            if (ms === 0 && !fired.current) {
+                fired.current = true
+                clearInterval(t)
+                // Give the server sweeper a moment to release the seats first.
+                setTimeout(onExpire, 1500)
+            }
+        }, 1000)
+        return () => clearInterval(t)
+    }, [end, onExpire])
+
+    const mins = Math.floor(left / 60000)
+    const secs = Math.floor((left % 60000) / 1000)
+    const urgent = left < 5 * 60 * 1000
+    return (
+        <p className={`text-xs font-medium mb-2 ${urgent ? "text-red-600" : "text-ink/60"}`} aria-live="polite">
+            {left > 0
+                ? <>Tickets reserved for <span className="tabular-nums">{mins}:{secs.toString().padStart(2, "0")}</span></>
+                : "Reservation expired"}
+        </p>
     )
 }

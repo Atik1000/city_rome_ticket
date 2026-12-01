@@ -1,5 +1,6 @@
 import { prisma } from "../src/index";
 import { hashPassword } from "../src/auth";
+import { BLOG_POSTS, BLOG_AUTHOR } from "./blog-posts";
 
 const U = (id: string, w = 1600) =>
   `https://images.unsplash.com/${id}?auto=format&fit=crop&w=${w}&q=80`;
@@ -318,6 +319,47 @@ async function main() {
       },
     });
     console.log(`Created admin user ${adminEmail}`);
+  }
+
+  // --- Blog posts (before the tour early-return: production already has tours) ---
+  for (const post of BLOG_POSTS) {
+    if (await prisma.blog.findUnique({ where: { slug: post.slug } })) continue;
+    await prisma.blog.create({
+      data: {
+        ...post,
+        author: BLOG_AUTHOR,
+        status: "published",
+        publishedAt: new Date(`${post.publishedAt}T09:00:00Z`),
+      },
+    });
+    console.log(`Seeded blog post: ${post.slug}`);
+  }
+
+  // --- Booking statuses: only processing | confirmed | cancelled exist now ---
+  const toProcessing = await prisma.booking.updateMany({
+    where: { status: { in: ["pending", "open", "in_review"] } },
+    data: { status: "processing" },
+  });
+  const toConfirmed = await prisma.booking.updateMany({
+    where: { status: { in: ["accepted", "completed"] } },
+    data: { status: "confirmed" },
+  });
+  if (toProcessing.count || toConfirmed.count) {
+    console.log(`Normalised booking statuses (${toProcessing.count} → processing, ${toConfirmed.count} → confirmed)`);
+  }
+
+  // --- Meeting point: tours made before it existed take their first location ---
+  const noMeetingPoint = await prisma.tour.findMany({
+    where: { meetingLocationLine: "" },
+    include: { locations: { orderBy: { id: "asc" }, take: 1 } },
+  });
+  for (const t of noMeetingPoint) {
+    const loc = t.locations[0];
+    if (!loc) continue;
+    await prisma.tour.update({
+      where: { id: t.id },
+      data: { meetingLocationLine: loc.name, meetingLocationDescription: loc.description },
+    });
   }
 
   if ((await prisma.tour.count()) > 0) {

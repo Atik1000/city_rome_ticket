@@ -98,6 +98,13 @@ export function tourDataFromPayload(p: Record<string, unknown>) {
   set("notAllowed", arr(p.not_allowed));
   set("knowBeforeYouGo", arr(p.know_before_you_go));
 
+  const str = (v: unknown) => (typeof v === "string" ? v.trim() : undefined);
+  set("meetingLocationLine", str(p.meeting_location_line));
+  set("meetingLocationDescription", str(p.meeting_location_description));
+  set("contactName", str(p.contact_name));
+  set("contactWhatsapp", str(p.contact_whatsapp));
+  set("contactEmail", str(p.contact_email)?.toLowerCase());
+
   set("durationDays", int(p.duration_days));
   if (typeof p.status === "string") set("status", p.status);
   if (typeof p.is_active === "boolean") set("isActive", p.is_active);
@@ -112,6 +119,7 @@ export const tourInclude = {
 
 export const bookingInclude = {
   items: {
+    orderBy: { id: "asc" },
     include: {
       tour: { include: tourInclude },
       timeSlot: { include: { tourDate: true } },
@@ -143,4 +151,38 @@ export function itemPrice(
     tour.priceYouth * counts.numYouth +
     tour.priceStudentEu * counts.numStudentEu
   );
+}
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const PHONE_RE = /^\+?[\d\s().-]{7,20}$/;
+
+/**
+ * Field errors for a tour payload. On create everything required must be
+ * present; on update only the keys being sent are checked.
+ */
+export function tourPayloadErrors(p: Record<string, unknown>, creating: boolean) {
+  const errors: Record<string, string[]> = {};
+  const has = (k: string) => k in p;
+  const text = (k: string) => (typeof p[k] === "string" ? (p[k] as string).trim() : "");
+  const need = (k: string, label: string) => {
+    if ((creating || has(k)) && !text(k)) errors[k] = [`${label} is required.`];
+  };
+  need("title", "Title");
+  need("contact_name", "Contact person name");
+  need("contact_whatsapp", "Contact person WhatsApp");
+  need("contact_email", "Contact person email");
+  if (text("contact_email") && !EMAIL_RE.test(text("contact_email"))) {
+    errors.contact_email = ["Enter a valid email address."];
+  }
+  if (text("contact_whatsapp") && !PHONE_RE.test(text("contact_whatsapp"))) {
+    errors.contact_whatsapp = ["Enter a valid WhatsApp number, including country code."];
+  }
+  // Only the adult price is mandatory; the other age groups are optional.
+  if (creating || has("price_adult")) {
+    const v = p.price_adult;
+    if (v === undefined || v === null || v === "" || !Number.isFinite(Number(v)) || Number(v) < 0) {
+      errors.price_adult = ["Adult price is required."];
+    }
+  }
+  return errors;
 }

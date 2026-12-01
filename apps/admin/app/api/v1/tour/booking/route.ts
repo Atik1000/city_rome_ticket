@@ -9,6 +9,7 @@ import {
   bookingInclude,
   itemPrice,
 } from "../../_lib/helpers";
+import { takeSeats } from "@iconic/db/inventory";
 
 const PAGE_SIZE = 20; // matches ITEMS_PER_PAGE on the bookings page
 
@@ -85,7 +86,7 @@ export async function POST(req: Request) {
     numChildren: Math.max(0, Number(si.num_children) || 0),
     numInfants: Math.max(0, Number(si.num_infants) || 0),
     numYouth: Math.max(0, Number(si.num_youth) || 0),
-    numStudentEu: Math.max(0, Number(si.num_student_eu) || 0),
+    numStudentEu: 0, // Student EU tickets are no longer sold
   };
 
   const [tour, slot] = await Promise.all([
@@ -100,7 +101,6 @@ export async function POST(req: Request) {
   if (slot.availableChildren < counts.numChildren) shortage.push("children");
   if (slot.availableInfants < counts.numInfants) shortage.push("infants");
   if (slot.availableYouth < counts.numYouth) shortage.push("youth");
-  if (slot.availableStudentEu < counts.numStudentEu) shortage.push("EU students");
   if (shortage.length) {
     return badRequest({
       time_slot: [`Not enough availability for: ${shortage.join(", ")}.`],
@@ -111,19 +111,16 @@ export async function POST(req: Request) {
   const travelers = Array.isArray(payload.traveler_details)
     ? payload.traveler_details
     : [];
-  const status = typeof payload.status === "string" ? payload.status : "confirmed";
+  const status =
+    typeof payload.status === "string" && ["processing", "confirmed", "cancelled"].includes(payload.status)
+      ? payload.status
+      : "confirmed";
 
   const booking = await prisma.$transaction(async (tx) => {
-    await tx.timeSlot.update({
-      where: { id: slot.id },
-      data: {
-        availableAdults: { decrement: counts.numAdults },
-        availableChildren: { decrement: counts.numChildren },
-        availableInfants: { decrement: counts.numInfants },
-        availableYouth: { decrement: counts.numYouth },
-        availableStudentEu: { decrement: counts.numStudentEu },
-      },
-    });
+    // A booking created as cancelled holds nothing.
+    if (status !== "cancelled" && !(await takeSeats(tx, slot.id, counts))) {
+      return null;
+    }
     return tx.booking.create({
       data: {
         userType: "admin",
@@ -149,5 +146,8 @@ export async function POST(req: Request) {
     });
   });
 
+  if (!booking) {
+    return badRequest({ time_slot: ["Not enough tickets left for this time slot."] });
+  }
   return NextResponse.json(serializeBooking(booking), { status: 201 });
 }

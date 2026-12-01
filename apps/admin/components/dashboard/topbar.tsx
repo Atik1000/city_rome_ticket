@@ -27,6 +27,7 @@ function getBreadcrumb(pathname: string): string[] {
   }
   if (pathname.includes('/contact-requests')) return ['Contact Requests']
   if (pathname.includes('/notices')) return ['Notices']
+  if (pathname.includes('/blogs')) return ['Blogs']
   if (pathname.includes('/settings')) return ['Settings']
   return ['Dashboard']
 }

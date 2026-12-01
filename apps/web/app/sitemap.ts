@@ -1,12 +1,14 @@
 // app/sitemap.ts
 import type { MetadataRoute } from "next";
 import { API_BASE_URL } from "@/services/authService";
+import { getPublishedBlogs } from "@/lib/blog";
 
 const baseUrl = "https://iconicrometours.com";
 
-// Rebuild the sitemap at most once an hour so newly published tours appear
-// without a full redeploy.
-export const revalidate = 3600;
+// Rendered per request: blog posts come from the database, which only exists at
+// runtime. The tour API response is still cached for an hour.
+export const dynamic = "force-dynamic";
+const revalidate = 3600;
 
 type Entry = MetadataRoute.Sitemap[number];
 type ChangeFrequency = Entry["changeFrequency"];
@@ -17,13 +19,6 @@ const staticPages: { path: string; priority: number; changeFrequency: ChangeFreq
   { path: "/about-us", priority: 0.6, changeFrequency: "monthly" },
   { path: "/contact", priority: 0.6, changeFrequency: "monthly" },
   { path: "/blog", priority: 0.7, changeFrequency: "weekly" },
-  { path: "/blog/first-time-rome", priority: 0.6, changeFrequency: "monthly" },
-  { path: "/blog/rome-travel-tips", priority: 0.6, changeFrequency: "monthly" },
-  { path: "/blog/colosseum-vs-vatican", priority: 0.6, changeFrequency: "monthly" },
-  { path: "/blog/italy-top-sights", priority: 0.6, changeFrequency: "monthly" },
-  { path: "/blog/private-3-hour-tour", priority: 0.6, changeFrequency: "monthly" },
-  { path: "/blog/stpeter-colosseum", priority: 0.6, changeFrequency: "monthly" },
-  { path: "/blog/vatican-sistine", priority: 0.6, changeFrequency: "monthly" },
   { path: "/privacy-policy", priority: 0.3, changeFrequency: "yearly" },
   { path: "/terms-and-conditions", priority: 0.3, changeFrequency: "yearly" },
   { path: "/legal-notice", priority: 0.3, changeFrequency: "yearly" },
@@ -69,6 +64,22 @@ async function getTourEntries(): Promise<MetadataRoute.Sitemap> {
   return entries;
 }
 
+/** Published blog posts; a database failure must not break the sitemap. */
+async function getBlogEntries(): Promise<MetadataRoute.Sitemap> {
+  try {
+    const blogs = await getPublishedBlogs();
+    return blogs.map((blog) => ({
+      url: `${baseUrl}/blog/${blog.slug}`,
+      lastModified: blog.updatedAt,
+      changeFrequency: "monthly",
+      priority: 0.6,
+    }));
+  } catch (error) {
+    console.error("sitemap: could not load blog posts", error);
+    return [];
+  }
+}
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const now = new Date();
 
@@ -79,5 +90,5 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: page.priority,
   }));
 
-  return [...staticEntries, ...(await getTourEntries())];
+  return [...staticEntries, ...(await getBlogEntries()), ...(await getTourEntries())];
 }

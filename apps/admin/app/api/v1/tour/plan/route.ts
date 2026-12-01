@@ -8,6 +8,7 @@ import {
   pageParam,
   searchParam,
   tourDataFromPayload,
+  tourPayloadErrors,
   tourInclude,
 } from "../../_lib/helpers";
 
@@ -42,8 +43,7 @@ export async function POST(req: Request) {
   const payload = (await req.json().catch(() => null)) as Record<string, unknown> | null;
   if (!payload) return badRequest({ detail: "Invalid request body." });
 
-  const errors: Record<string, string[]> = {};
-  if (!payload.title) errors.title = ["This field is required."];
+  const errors = tourPayloadErrors(payload, true);
   if (!payload.description) errors.description = ["This field is required."];
   if (Object.keys(errors).length) return badRequest(errors);
 

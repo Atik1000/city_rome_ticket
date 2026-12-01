@@ -384,8 +384,9 @@ export default function SettingsPage() {
                                                             </div>
                                                         </td>
                                                         <td className="px-6 py-5">
-                                                            <span className={`px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wide ${booking.status === 'open' ? 'bg-cream text-brand' :
+                                                            <span className={`px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wide ${booking.status === 'processing' ? 'bg-cream text-brand' :
                                                                 booking.status === 'confirmed' ? 'bg-green-50 text-green-600' :
+                                                                    booking.status === 'cancelled' ? 'bg-red-50 text-red-600' :
                                                                     'bg-gray-50 text-gray-600'
                                                                 }`}>
                                                                 {booking.status}

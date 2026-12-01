@@ -1,5 +1,6 @@
 "use client"
 
+import { MAX_TICKETS_PER_CATEGORY } from "@/lib/tickets"
 import { useEffect, useState, useRef } from "react"
 import { toast } from "sonner"
 import {
@@ -314,29 +315,6 @@ function TravelerCounter({
                 </div>
             )}
 
-            {/* Student UE */}
-            {(tour as any).max_student_eu > 0 && (
-                <div className="mb-4">
-                    <label className="block text-sm font-semibold text-gray-900 mb-2">
-                        Student EU <span className="text-gray-600 font-normal text-xs">(Age {(tour as any).student_eu_age_min}-{(tour as any).student_eu_age_max})</span>
-                    </label>
-                    <div className="flex items-center gap-4">
-                        <button
-                            onClick={() => onUpdateCount('students', -1, (tour as any).max_student_eu)}
-                            className="p-2 hover:bg-cream rounded-full border border-ink/20 transition-colors cursor-pointer"
-                        >
-                            <Minus size={16} className="text-gray-600" />
-                        </button>
-                        <span className="text-lg font-semibold text-gray-900 w-6 text-center">{counts.students}</span>
-                        <button
-                            onClick={() => onUpdateCount('students', 1, (tour as any).max_student_eu)}
-                            className="p-2 hover:bg-cream rounded-full border border-ink/20 transition-colors cursor-pointer"
-                        >
-                            <Plus size={16} className="text-gray-600" />
-                        </button>
-                    </div>
-                </div>
-            )}
 
         </div>
     )
@@ -479,7 +457,7 @@ export default function TourAvailabilityPage({ tourId }: { tourId: number }) {
     const handleUpdateCount = (key: string, delta: number, max: number) => {
         setCounts((prev: any) => ({
             ...prev,
-            [key]: Math.max(0, Math.min(prev[key] + delta, max))
+            [key]: Math.max(0, Math.min(prev[key] + delta, max, MAX_TICKETS_PER_CATEGORY))
         }))
     }
 

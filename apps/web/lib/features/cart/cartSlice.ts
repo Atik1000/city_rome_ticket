@@ -25,6 +25,12 @@ export const fetchCartCount = createAsyncThunk(
             if (ids.length === 0) return 0
 
             const response = await getCart(ids)
+            // Drop ids whose 30-minute hold lapsed so the badge and cart agree.
+            const alive = response.results.map(i => i.id)
+            if (alive.length !== ids.length) {
+                if (alive.length) localStorage.setItem('cartItemId', alive.join(','))
+                else localStorage.removeItem('cartItemId')
+            }
             return response.count
         } catch (error: any) {
             return rejectWithValue(error.message || 'Failed to fetch cart count')

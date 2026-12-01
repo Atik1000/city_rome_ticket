@@ -1,7 +1,8 @@
 import { prisma } from "@iconic/db";
 import { getAuthUser } from "@iconic/db/auth";
 import { serializeCartItem, paginated } from "@iconic/db/serialize";
-import { json, computeItemPrice, toInt } from "../../_lib/helpers";
+import { takeSeats, holdExpiry, scheduleCartExpiry, refreshCartHolds } from "@iconic/db/inventory";
+import { json, computeItemPrice, partyFromBody, toSeats } from "../../_lib/helpers";
 
 export async function GET(req: Request) {
   const url = new URL(req.url);
@@ -13,6 +14,8 @@ export async function GET(req: Request) {
 
   if (ids.length === 0) return json(paginated([], 0, 1, 100));
 
+  // Lapsed holds disappear here even if the background timer hasn't fired yet.
+  await refreshCartHolds();
   const items = await prisma.cartItem.findMany({
     where: { id: { in: ids } },
     orderBy: { id: "asc" },
@@ -44,33 +47,33 @@ export async function POST(req: Request) {
     return json({ time_slot: ["Time slot does not belong to this tour."] }, 400);
   }
 
-  const counts = {
-    num_adults: toInt(body.num_adults),
-    num_children: toInt(body.num_children),
-    num_infants: toInt(body.num_infants),
-    num_youth: toInt(body.num_youth),
-    num_student_eu: toInt(body.num_student_eu),
-  };
-  const totalTravelers = Object.values(counts).reduce((a, b) => a + b, 0);
-  if (totalTravelers === 0) {
-    return json({ non_field_errors: ["Select at least one traveler."] }, 400);
-  }
+  const { counts, error } = partyFromBody(body);
+  if (error) return json({ non_field_errors: [error] }, 400);
+
+  await refreshCartHolds();
 
   const user = await getAuthUser(req);
-  const item = await prisma.cartItem.create({
-    data: {
-      numAdults: counts.num_adults,
-      numChildren: counts.num_children,
-      numInfants: counts.num_infants,
-      numYouth: counts.num_youth,
-      numStudentEu: counts.num_student_eu,
-      // Price is always computed server-side; any client value is ignored.
-      itemPrice: computeItemPrice(tour, counts),
-      tourId: tour.id,
-      timeSlotId: slot.id,
-      userId: user?.id ?? null,
-    },
+  const expiresAt = holdExpiry();
+  // Adding to the cart takes the tickets out of the slot for 30 minutes.
+  const item = await prisma.$transaction(async (tx) => {
+    if (!(await takeSeats(tx, slot.id, toSeats(counts)))) return null;
+    return tx.cartItem.create({
+      data: {
+        ...toSeats(counts),
+        // Price is always computed server-side; any client value is ignored.
+        itemPrice: computeItemPrice(tour, counts),
+        tourId: tour.id,
+        timeSlotId: slot.id,
+        userId: user?.id ?? null,
+        seatsHeld: true,
+        expiresAt,
+      },
+    });
   });
+  if (!item) {
+    return json({ non_field_errors: ["Not enough tickets left for this time slot."] }, 400);
+  }
+  scheduleCartExpiry(item.id, expiresAt);
 
   return json(serializeCartItem(item), 201);
 }

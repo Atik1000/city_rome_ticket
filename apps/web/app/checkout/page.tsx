@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react"
 import Navbar from "@/components/navbar"
 import Footer from "@/components/footer"
-import { getCart, createBooking, BookingPayload, TravelerDetail } from "@/services/tourService"
+import { getCart, getTourById, createBooking, BookingPayload, TravelerDetail } from "@/services/tourService"
 
 import { isLoggedIn, getUserProfile, updateUserProfile } from "@/services/authService"
 import { Loader2, User, Mail, Globe, Check, AlertCircle, ShieldCheck, ChevronsUpDown } from "lucide-react"
@@ -28,11 +28,49 @@ import { countries } from "@/lib/countries"
 import { WhatsAppInput, parseWhatsApp, findCountry } from "@/components/whatsapp-input"
 
 
+type PartyItem = {
+    tour_plan: number | string
+    num_adults?: number
+    num_children?: number
+    num_infants?: number
+    num_youth?: number
+}
+
+/**
+ * One label per ticket, in the same order the server splits travelers across
+ * reservation items: item by item, Adult → Child → Infant → Youth.
+ */
+async function travelerSlotsFor(items: PartyItem[]) {
+    const titles = await Promise.all(
+        items.map(i => getTourById(i.tour_plan).then(t => t.title).catch(() => ""))
+    )
+    const slots: { heading?: string; label: string }[] = []
+    items.forEach((item, idx) => {
+        const cats: [string, number][] = [
+            ["Adult", item.num_adults || 0],
+            ["Child", item.num_children || 0],
+            ["Infant", item.num_infants || 0],
+            ["Youth", item.num_youth || 0],
+        ]
+        let first = true
+        for (const [label, n] of cats) {
+            for (let k = 1; k <= n; k++) {
+                slots.push({
+                    heading: first ? (titles[idx] || `Tour ${idx + 1}`) : undefined,
+                    label: `${label} ${n > 1 ? k : ""}`.trim(),
+                })
+                first = false
+            }
+        }
+    })
+    return slots
+}
+
 export default function CheckoutPage() {
     const [loading, setLoading] = useState(true)
     const [loggedIn, setLoggedIn] = useState(false)
     const [step, setStep] = useState(1) // 1: Contact Info (Guest), 2: Traveler Details
-    const [totalAdults, setTotalAdults] = useState(0)
+    const [travelerSlots, setTravelerSlots] = useState<{ heading?: string; label: string }[]>([])
     const [openCountry, setOpenCountry] = useState(false)
 
     const [isBookNow, setIsBookNow] = useState(false)
@@ -118,12 +156,12 @@ export default function CheckoutPage() {
                 setIsBookNow(true)
                 bookNowMode = true
 
-                // Set adults count directly from data
-                const adults = bookNowData.num_adults || 0 // Default to 0 if not found, though interface implies it exists
-                setTotalAdults(adults)
+                // One traveler per ticket, whatever its category
+                const slots = await travelerSlotsFor([bookNowData])
+                setTravelerSlots(slots)
 
                 // Initialize traveler details with prepopulated name for first traveler
-                const initialTravelers = Array(adults).fill({ name: "" }).map((t, i) =>
+                const initialTravelers = Array(slots.length).fill({ name: "" }).map((t, i) =>
                     i === 0 && prepopulatedName ? { ...t, name: prepopulatedName } : t
                 );
                 setTravelerDetails(initialTravelers)
@@ -147,12 +185,22 @@ export default function CheckoutPage() {
 
         try {
             const cartResponse = await getCart(ids)
-            // Calculate total adults across all items
-            const adults = cartResponse.results.reduce((acc, item) => acc + item.num_adults, 0)
-            setTotalAdults(adults)
+            // Items whose 30-minute hold lapsed are gone from the server; forget them here too.
+            const alive = cartResponse.results.map(i => i.id)
+            if (alive.length !== ids.length) {
+                if (alive.length) localStorage.setItem('cartItemId', alive.join(','))
+                else localStorage.removeItem('cartItemId')
+                toast.warning(alive.length
+                    ? "Some tours were removed from your cart because 30 minutes passed."
+                    : "Your cart was reset because 30 minutes passed. Please add your tours again.")
+            }
+
+            // One traveler per ticket, in cart order
+            const slots = await travelerSlotsFor(cartResponse.results)
+            setTravelerSlots(slots)
 
             // Initialize traveler details array with prepopulated name for first traveler
-            const initialTravelers = Array(adults).fill({ name: "" }).map((t, i) =>
+            const initialTravelers = Array(slots.length).fill({ name: "" }).map((t, i) =>
                 i === 0 && prepopulatedName ? { ...t, name: prepopulatedName } : t
             );
             setTravelerDetails(initialTravelers)
@@ -449,7 +497,15 @@ export default function CheckoutPage() {
                         <div className="space-y-6">
                             {travelerDetails.map((traveler, index) => (
                                 <div key={index} className="pb-6 border-b border-gray-100 last:border-0 last:pb-0">
-                                    <h3 className="font-serif font-semibold text-ink mb-3">Adult {index + 1}</h3>
+                                    {travelerSlots[index]?.heading && (
+                                        <p className="eyebrow mb-3">{travelerSlots[index].heading}</p>
+                                    )}
+                                    <h3 className="font-serif font-semibold text-ink mb-3">
+                                        Traveler {index + 1}
+                                        {travelerSlots[index]?.label && (
+                                            <span className="ml-2 text-sm font-sans font-normal text-ink/60">{travelerSlots[index].label}</span>
+                                        )}
+                                    </h3>
                                     <div className="space-y-3">
                                         <div>
                                             <label className="block text-xs font-medium text-ink/60 mb-1.5">Name</label>

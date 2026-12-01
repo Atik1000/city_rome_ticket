@@ -1,10 +1,19 @@
 import { prisma } from "@iconic/db";
 import { serializeCartItem } from "@iconic/db/serialize";
-import { json, notFound, computeItemPrice, toInt } from "../../../_lib/helpers";
+import {
+  takeSeats,
+  returnSeats,
+  releaseCartItems,
+  holdExpiry,
+  scheduleCartExpiry,
+  refreshCartHolds,
+} from "@iconic/db/inventory";
+import { json, notFound, computeItemPrice, partyFromBody, toSeats } from "../../../_lib/helpers";
 
 async function findItem(idStr: string) {
   const id = Number(idStr);
   if (!Number.isFinite(id)) return null;
+  await refreshCartHolds();
   return prisma.cartItem.findUnique({ where: { id } });
 }
 
@@ -22,7 +31,7 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const item = await findItem((await params).id);
-  if (!item) return notFound();
+  if (!item) return notFound("This cart item has expired.");
 
   let body: Record<string, unknown>;
   try {
@@ -31,20 +40,14 @@ export async function PATCH(
     return json({ detail: "Invalid JSON body." }, 400);
   }
 
-  const pick = (key: string, current: number) =>
-    body[key] !== undefined ? toInt(body[key]) : current;
-
-  const counts = {
-    num_adults: pick("num_adults", item.numAdults),
-    num_children: pick("num_children", item.numChildren),
-    num_infants: pick("num_infants", item.numInfants),
-    num_youth: pick("num_youth", item.numYouth),
-    num_student_eu: pick("num_student_eu", item.numStudentEu),
-  };
-  const totalTravelers = Object.values(counts).reduce((a, b) => a + b, 0);
-  if (totalTravelers === 0) {
-    return json({ non_field_errors: ["Select at least one traveler."] }, 400);
-  }
+  const { counts, error } = partyFromBody(body, {
+    num_adults: item.numAdults,
+    num_children: item.numChildren,
+    num_infants: item.numInfants,
+    num_youth: item.numYouth,
+    num_student_eu: 0,
+  });
+  if (error) return json({ non_field_errors: [error] }, 400);
 
   let timeSlotId = item.timeSlotId;
   if (body.time_slot !== undefined) {
@@ -61,19 +64,30 @@ export async function PATCH(
   const tour = await prisma.tour.findUnique({ where: { id: item.tourId } });
   if (!tour) return notFound();
 
-  const updated = await prisma.cartItem.update({
-    where: { id: item.id },
-    data: {
-      numAdults: counts.num_adults,
-      numChildren: counts.num_children,
-      numInfants: counts.num_infants,
-      numYouth: counts.num_youth,
-      numStudentEu: counts.num_student_eu,
-      itemPrice: computeItemPrice(tour, counts),
-      timeSlotId,
-    },
-  });
-  return json(serializeCartItem(updated));
+  const expiresAt = item.expiresAt ?? holdExpiry();
+  try {
+    const updated = await prisma.$transaction(async (tx) => {
+      // Swap the held seats for the new selection; roll back if it doesn't fit.
+      if (item.seatsHeld) await returnSeats(tx, item.timeSlotId, item);
+      if (!(await takeSeats(tx, timeSlotId, toSeats(counts)))) {
+        throw new Error("Not enough tickets left for this time slot.");
+      }
+      return tx.cartItem.update({
+        where: { id: item.id },
+        data: {
+          ...toSeats(counts),
+          itemPrice: computeItemPrice(tour, counts),
+          timeSlotId,
+          seatsHeld: true,
+          expiresAt,
+        },
+      });
+    });
+    scheduleCartExpiry(updated.id, expiresAt);
+    return json(serializeCartItem(updated));
+  } catch (e: any) {
+    return json({ non_field_errors: [e?.message || "Could not update cart item."] }, 400);
+  }
 }
 
 export async function DELETE(
@@ -82,6 +96,7 @@ export async function DELETE(
 ) {
   const item = await findItem((await params).id);
   if (!item) return notFound();
-  await prisma.cartItem.delete({ where: { id: item.id } });
+  // Removing from the cart puts the tickets back on sale.
+  await prisma.$transaction((tx) => releaseCartItems(tx, [item.id]));
   return new Response(null, { status: 204 });
 }

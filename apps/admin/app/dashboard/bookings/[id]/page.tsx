@@ -9,10 +9,11 @@ import { Badge } from '@/components/ui/badge'
 import { ChevronLeft, ChevronRight, X, AlertCircle, Calendar, Clock, Users, Euro, Mail, User, Phone, Globe } from 'lucide-react'
 import { getBookingById, Booking, TourTime, TourPlan } from '@/app/lib/api'
 import { useAuth } from '@/app/contexts/auth-context'
-import { BookingFormModal } from '@/components/dashboard/booking-form-modal'
+import { BookingUpdateModal } from '@/components/dashboard/booking-update-modal'
 import { PageHeader } from '@/components/dashboard/page-header'
 import { PageLoader } from '@/components/dashboard/page-loader'
 import { StatusBadge } from '@/components/dashboard/status-badge'
+import { splitTravelers } from '@/app/lib/booking-travelers'
 
 export default function BookingDetailsPage() {
   const params = useParams()
@@ -68,6 +69,8 @@ export default function BookingDetailsPage() {
   useEffect(() => {
     fetchBooking()
   }, [token, bookingId])
+
+  const travelersByItem = booking ? splitTravelers(booking.items, booking.traveler_details) : []
 
   if (loading) {
     return <PageLoader label="Loading booking" className="min-h-screen" />
@@ -266,112 +269,34 @@ export default function BookingDetailsPage() {
                         </div>
                       </div>
 
-                      {/* Highlights & Inclusions */}
-                      {tourPlan && (
-                        <div className="mt-8 grid grid-cols-1 sm:grid-cols-2 gap-8 pt-8 border-t border-dashed border-border">
-                          <div>
-                            <h4 className="font-bold text-foreground mb-4 flex items-center gap-2">
-                              <span className="w-1.5 h-1.5 rounded-full bg-primary"></span>
-                              Highlights
-                            </h4>
-                            <ul className="space-y-2">
-                              {tourPlan.highlights.map((h, i) => (
-                                <li key={i} className="text-sm text-muted-foreground flex items-start gap-2">
-                                  <div className="mt-1.5 w-1 h-1 rounded-full bg-muted-foreground shrink-0"></div>
-                                  {h}
-                                </li>
-                              ))}
-                            </ul>
-                          </div>
-
-                          <div>
-                            <h4 className="font-bold text-foreground mb-4 flex items-center gap-2">
-                              <span className="w-1.5 h-1.5 rounded-full bg-success"></span>
-                              Included
-                            </h4>
-                            <ul className="space-y-2 text-sm text-muted-foreground">
-                              {tourPlan.includes.map((inc, i) => (
-                                <li key={i} className="flex items-start gap-2">
-                                  <div className="mt-1.5 w-1 h-1 rounded-full bg-success shrink-0"></div>
-                                  {inc}
-                                </li>
-                              ))}
-                            </ul>
-                          </div>
-
-                          {tourPlan.excludes.length > 0 && (
-                            <div className="mt-4">
-                              <h4 className="font-bold text-foreground mb-4 flex items-center gap-2">
-                                <span className="w-1.5 h-1.5 rounded-full bg-destructive"></span>
-                                Excluded
-                              </h4>
-                              <ul className="space-y-2 text-sm text-muted-foreground">
-                                {tourPlan.excludes.map((exc, i) => (
-                                  <li key={i} className="flex items-start gap-2">
-                                    <div className="mt-1.5 w-1 h-1 rounded-full bg-destructive shrink-0"></div>
-                                    {exc}
-                                  </li>
-                                ))}
-                              </ul>
-                            </div>
-                          )}
-                        </div>
-                      )}
-
-                      {/* Locations / Itinerary */}
-                      {tourPlan && tourPlan.locations && tourPlan.locations.length > 0 && (
-                        <div className="mt-8 pt-8 border-t border-dashed border-border">
-                          <h4 className="font-bold text-foreground mb-4">Tour Itinerary / Locations</h4>
-                          <div className="space-y-4">
-                            {tourPlan.locations.map((loc, i) => (
-                              <div key={loc.id} className="flex gap-4">
-                                <div className="flex flex-col items-center">
-                                  <div className="w-8 h-8 rounded-full bg-primary/20 text-primary flex items-center justify-center font-bold text-sm shrink-0">
-                                    {i + 1}
-                                  </div>
-                                  {i < tourPlan.locations.length - 1 && (
-                                    <div className="w-0.5 h-full bg-border mt-1"></div>
-                                  )}
+                      {/* Travelers on this reservation item */}
+                      <div className="mt-6 pt-6 border-t border-dashed border-border">
+                        <p className="text-xs text-muted-foreground uppercase font-semibold mb-3">
+                          Travelers ({travelersByItem[index]?.length ?? 0})
+                        </p>
+                        {travelersByItem[index]?.length ? (
+                          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
+                            {travelersByItem[index].map(({ traveler, index: ti }) => (
+                              <div key={ti} className="p-3 bg-secondary/30 rounded-lg border border-border flex items-start gap-3">
+                                <div className="p-2 bg-background rounded-full text-muted-foreground">
+                                  <User size={14} />
                                 </div>
-                                <div className="pb-4">
-                                  <p className="font-semibold text-foreground">{loc.name}</p>
-                                  <p className="text-sm text-muted-foreground mt-1">{loc.description}</p>
+                                <div className="overflow-hidden">
+                                  <p className="font-semibold text-foreground text-sm truncate">{traveler.name}</p>
+                                  {traveler.email && (
+                                    <div className="flex items-center gap-1.5 mt-1 text-muted-foreground">
+                                      <Mail size={12} />
+                                      <p className="text-xs truncate">{traveler.email}</p>
+                                    </div>
+                                  )}
                                 </div>
                               </div>
                             ))}
                           </div>
-                        </div>
-                      )}
-
-                      {/* Know Before You Go & Not Allowed */}
-                      {tourPlan && (
-                        <div className="mt-8 grid grid-cols-1 sm:grid-cols-2 gap-8 pt-8 border-t border-dashed border-border text-sm">
-                          {tourPlan.know_before_you_go.length > 0 && (
-                            <div className="p-4 bg-primary/5 rounded-lg border border-primary/10 col-span-2">
-                              <p className="font-bold text-primary mb-2">Know Before You Go</p>
-                              <ul className="list-disc list-inside text-muted-foreground space-y-1">
-                                {tourPlan.know_before_you_go.map((item, i) => <li key={i}>{item}</li>)}
-                              </ul>
-                            </div>
-                          )}
-                          {tourPlan.not_suitable_for.length > 0 && (
-                            <div className="p-4 bg-warning-soft rounded-lg border border-warning/20">
-                              <p className="font-bold text-warning mb-2">Not Suitable For</p>
-                              <ul className="list-disc list-inside text-foreground/75 space-y-1">
-                                {tourPlan.not_suitable_for.map((item, i) => <li key={i}>{item}</li>)}
-                              </ul>
-                            </div>
-                          )}
-                          {tourPlan.not_allowed.length > 0 && (
-                            <div className="p-4 bg-destructive/5 rounded-lg border border-destructive/15">
-                              <p className="font-bold text-destructive mb-2">Not Allowed</p>
-                              <ul className="list-disc list-inside text-foreground/75 space-y-1">
-                                {tourPlan.not_allowed.map((item, i) => <li key={i}>{item}</li>)}
-                              </ul>
-                            </div>
-                          )}
-                        </div>
-                      )}
+                        ) : (
+                          <p className="text-sm text-muted-foreground">No traveler details provided.</p>
+                        )}
+                      </div>
                     </div>
                   )
                 })
@@ -422,31 +347,6 @@ export default function BookingDetailsPage() {
             </div>
           </Card>
 
-          {/* Traveler Details */}
-          <Card className="p-6 border-border shadow-sm">
-            <h2 className="font-display text-lg font-semibold tracking-tight text-foreground mb-6">Traveler Details</h2>
-            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
-              {booking.traveler_details.map((traveler, index) => (
-                <div key={index} className="p-4 bg-secondary/30 rounded-lg border border-border flex items-start gap-3">
-                  <div className="p-2 bg-background rounded-full text-muted-foreground">
-                    <User size={16} />
-                  </div>
-                  <div className="overflow-hidden">
-                    <p className="font-semibold text-foreground text-sm truncate">{traveler.name}</p>
-                    {traveler.email && (
-                      <div className="flex items-center gap-1.5 mt-1 text-muted-foreground">
-                        <Mail size={12} />
-                        <p className="text-xs truncate">{traveler.email}</p>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              ))}
-              {booking.traveler_details.length === 0 && (
-                <p className="text-muted-foreground text-sm col-span-2 text-center py-4">No traveler details provided.</p>
-              )}
-            </div>
-          </Card>
         </div>
 
         {/* Sidebar Summary */}
@@ -502,7 +402,7 @@ export default function BookingDetailsPage() {
       </div>
 
       {/* Edit Booking Modal */}
-      <BookingFormModal
+      <BookingUpdateModal
         open={editModalOpen}
         onOpenChange={setEditModalOpen}
         booking={booking}

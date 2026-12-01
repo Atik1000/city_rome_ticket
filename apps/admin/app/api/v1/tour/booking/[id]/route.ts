@@ -9,6 +9,7 @@ import {
   bookingInclude,
   itemPrice,
 } from "../../../_lib/helpers";
+import { takeSeats } from "@iconic/db/inventory";
 
 type Ctx = { params: Promise<{ id: string }> };
 type Tx = Prisma.TransactionClient;
@@ -63,6 +64,10 @@ interface ItemPatch {
   num_student_eu?: number;
 }
 
+const BOOKING_STATUSES = ["processing", "confirmed", "cancelled"] as const;
+
+class BookingError extends Error {}
+
 export async function PATCH(req: Request, { params }: Ctx) {
   const user = await admin(req);
   if (!user) return unauthorized();
@@ -78,7 +83,12 @@ export async function PATCH(req: Request, { params }: Ctx) {
   if (!payload) return badRequest({ detail: "Invalid request body." });
 
   const data: Record<string, unknown> = {};
-  if (typeof payload.status === "string") data.status = payload.status;
+  if (typeof payload.status === "string") {
+    if (!(BOOKING_STATUSES as readonly string[]).includes(payload.status)) {
+      return badRequest({ status: [`Status must be one of: ${BOOKING_STATUSES.join(", ")}.`] });
+    }
+    data.status = payload.status;
+  }
   if ("cancelled_reason" in payload) {
     data.cancelledReason =
       typeof payload.cancelled_reason === "string" ? payload.cancelled_reason : null;
@@ -92,85 +102,116 @@ export async function PATCH(req: Request, { params }: Ctx) {
   if (typeof payload.phone === "string") data.phone = payload.phone;
 
   const newStatus = typeof payload.status === "string" ? payload.status : booking.status;
-  const becameCancelled = booking.status !== "cancelled" && newStatus === "cancelled";
-  const becameActive = booking.status === "cancelled" && newStatus !== "cancelled";
+  const holdsSeats = booking.status !== "cancelled";
+  const becameCancelled = holdsSeats && newStatus === "cancelled";
+  const becameActive = !holdsSeats && newStatus !== "cancelled";
 
   const itemPatches: ItemPatch[] = Array.isArray(payload.items)
     ? (payload.items as ItemPatch[])
     : [];
+  const deleteIds = new Set<number>(
+    Array.isArray(payload.deleted_item_ids)
+      ? (payload.deleted_item_ids as unknown[]).map(Number).filter((n) => Number.isFinite(n))
+      : []
+  );
 
-  const updated = await prisma.$transaction(async (tx) => {
-    // Apply item changes (time slot moves and count changes) first, so that
-    // availability math and totals use the final state.
-    for (const patch of itemPatches) {
-      if (!patch.id) continue;
-      const item = booking.items.find((i) => i.id === Number(patch.id));
-      if (!item) continue;
+  try {
+    const updated = await prisma.$transaction(async (tx) => {
+      // 1. Items removed from the reservation give their seats back.
+      for (const itemId of deleteIds) {
+        const item = booking.items.find((i) => i.id === itemId);
+        if (!item) continue;
+        if (holdsSeats) await tx.timeSlot.update({ where: { id: item.timeSlotId }, data: slotAdjust(item, 1) });
+        await tx.bookingItem.delete({ where: { id: item.id } });
+      }
 
-      const newCounts = {
-        numAdults: patch.num_adults !== undefined ? Math.max(0, Number(patch.num_adults) || 0) : item.numAdults,
-        numChildren: patch.num_children !== undefined ? Math.max(0, Number(patch.num_children) || 0) : item.numChildren,
-        numInfants: patch.num_infants !== undefined ? Math.max(0, Number(patch.num_infants) || 0) : item.numInfants,
-        numYouth: patch.num_youth !== undefined ? Math.max(0, Number(patch.num_youth) || 0) : item.numYouth,
-        numStudentEu: patch.num_student_eu !== undefined ? Math.max(0, Number(patch.num_student_eu) || 0) : item.numStudentEu,
-      };
-      const rawSlot = patch.time_slot;
-      const newSlotId =
-        typeof rawSlot === "number"
-          ? rawSlot
-          : typeof rawSlot === "object" && rawSlot?.id
-            ? Number(rawSlot.id)
-            : item.timeSlotId;
+      // 2. Count changes (e.g. a traveler deducted) and time slot moves.
+      for (const patch of itemPatches) {
+        if (!patch.id || deleteIds.has(Number(patch.id))) continue;
+        const item = booking.items.find((i) => i.id === Number(patch.id));
+        if (!item) continue;
 
-      const changedSlot = newSlotId !== item.timeSlotId;
-      const changedCounts =
-        newCounts.numAdults !== item.numAdults ||
-        newCounts.numChildren !== item.numChildren ||
-        newCounts.numInfants !== item.numInfants ||
-        newCounts.numYouth !== item.numYouth ||
-        newCounts.numStudentEu !== item.numStudentEu;
-      if (!changedSlot && !changedCounts) continue;
+        const n = (v: unknown, cur: number) => (v !== undefined ? Math.max(0, Number(v) || 0) : cur);
+        const newCounts = {
+          numAdults: n(patch.num_adults, item.numAdults),
+          numChildren: n(patch.num_children, item.numChildren),
+          numInfants: n(patch.num_infants, item.numInfants),
+          numYouth: n(patch.num_youth, item.numYouth),
+          numStudentEu: n(patch.num_student_eu, item.numStudentEu),
+        };
+        const rawSlot = patch.time_slot;
+        const newSlotId =
+          typeof rawSlot === "number"
+            ? rawSlot
+            : typeof rawSlot === "object" && rawSlot?.id
+              ? Number(rawSlot.id)
+              : item.timeSlotId;
 
-      // Only adjust availability while the booking actually holds seats.
-      if (booking.status !== "cancelled") {
-        await tx.timeSlot.update({
-          where: { id: item.timeSlotId },
-          data: slotAdjust(item, 1),
-        });
-        await tx.timeSlot.update({
-          where: { id: newSlotId },
-          data: slotAdjust(newCounts, -1),
+        const total = Object.values(newCounts).reduce((a, b) => a + b, 0);
+        if (total === 0) {
+          // Last ticket deducted: the item goes away entirely.
+          if (holdsSeats) await tx.timeSlot.update({ where: { id: item.timeSlotId }, data: slotAdjust(item, 1) });
+          await tx.bookingItem.delete({ where: { id: item.id } });
+          continue;
+        }
+
+        const changedSlot = newSlotId !== item.timeSlotId;
+        const changedCounts =
+          newCounts.numAdults !== item.numAdults ||
+          newCounts.numChildren !== item.numChildren ||
+          newCounts.numInfants !== item.numInfants ||
+          newCounts.numYouth !== item.numYouth ||
+          newCounts.numStudentEu !== item.numStudentEu;
+        if (!changedSlot && !changedCounts) continue;
+
+        // Only adjust availability while the booking actually holds seats.
+        if (holdsSeats) {
+          await tx.timeSlot.update({ where: { id: item.timeSlotId }, data: slotAdjust(item, 1) });
+          if (!(await takeSeats(tx, newSlotId, newCounts))) {
+            throw new BookingError(`Not enough tickets left for "${item.tour.title}".`);
+          }
+        }
+
+        await tx.bookingItem.update({
+          where: { id: item.id },
+          data: {
+            ...newCounts,
+            timeSlotId: newSlotId,
+            itemPrice: itemPrice(item.tour, newCounts),
+          },
         });
       }
 
-      await tx.bookingItem.update({
-        where: { id: item.id },
-        data: {
-          ...newCounts,
-          timeSlotId: newSlotId,
-          itemPrice: itemPrice(item.tour, newCounts),
-        },
+      const items = await tx.bookingItem.findMany({ where: { bookingId: booking.id } });
+      if (items.length === 0) {
+        throw new BookingError("A booking needs at least one item. Cancel the booking instead.");
+      }
+      if (itemPatches.length || deleteIds.size) {
+        data.totalPrice = items.reduce((sum, i) => sum + i.itemPrice, 0);
+      }
+
+      // 3. Status changes release or re-take the seats of what's left.
+      if (becameCancelled) await adjustAllSlots(tx, booking.id, 1);
+      if (becameActive) {
+        for (const item of items) {
+          if (!(await takeSeats(tx, item.timeSlotId, item))) {
+            throw new BookingError("Not enough tickets left to reactivate this booking.");
+          }
+        }
+      }
+
+      return tx.booking.update({
+        where: { id: booking.id },
+        data,
+        include: bookingInclude,
       });
-    }
-
-    if (itemPatches.length) {
-      const items = await tx.bookingItem.findMany({
-        where: { bookingId: booking.id },
-      });
-      data.totalPrice = items.reduce((sum, i) => sum + i.itemPrice, 0);
-    }
-
-    if (becameCancelled) await adjustAllSlots(tx, booking.id, 1);
-    if (becameActive) await adjustAllSlots(tx, booking.id, -1);
-
-    return tx.booking.update({
-      where: { id: booking.id },
-      data,
-      include: bookingInclude,
     });
-  });
 
-  return NextResponse.json(serializeBooking(updated));
+    return NextResponse.json(serializeBooking(updated));
+  } catch (e) {
+    if (e instanceof BookingError) return badRequest({ non_field_errors: [e.message] });
+    throw e;
+  }
 }
 
 export async function DELETE(req: Request, { params }: Ctx) {

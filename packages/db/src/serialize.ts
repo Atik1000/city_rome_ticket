@@ -76,6 +76,11 @@ export function serializeTour(
     not_suitable_for: parseArr(t.notSuitableFor),
     not_allowed: parseArr(t.notAllowed),
     know_before_you_go: parseArr(t.knowBeforeYouGo),
+    meeting_location_line: t.meetingLocationLine,
+    meeting_location_description: t.meetingLocationDescription,
+    contact_name: t.contactName,
+    contact_whatsapp: t.contactWhatsapp,
+    contact_email: t.contactEmail,
     duration_days: t.durationDays,
     status: t.status,
     is_active: t.isActive,
@@ -122,6 +127,8 @@ export function serializeCartItem(c: CartItem) {
     num_youth: c.numYouth,
     num_student_eu: c.numStudentEu,
     item_price: money(c.itemPrice),
+    seats_held: c.seatsHeld,
+    expires_at: c.expiresAt ? c.expiresAt.toISOString() : null,
     created_at: c.createdAt.toISOString(),
     updated_at: c.updatedAt.toISOString(),
     user: c.userId,
@@ -232,3 +239,20 @@ export function paginated<T>(results: T[], count: number, page: number, pageSize
 }
 
 export const PAGE_SIZE = 10;
+
+export function serializeBlog(b: import("@prisma/client").Blog) {
+  return {
+    id: b.id,
+    title: b.title,
+    slug: b.slug,
+    excerpt: b.excerpt,
+    content: b.content,
+    cover_image: b.coverImage,
+    author: b.author,
+    category: b.category,
+    status: b.status,
+    published_at: b.publishedAt ? b.publishedAt.toISOString() : null,
+    created_at: b.createdAt.toISOString(),
+    updated_at: b.updatedAt.toISOString(),
+  };
+}

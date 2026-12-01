@@ -95,6 +95,11 @@ export interface TourPlan {
     price_student_eu: string;
     student_eu_age_min: number;
     student_eu_age_max: number;
+    meeting_location_line: string;
+    meeting_location_description: string;
+    contact_name: string;
+    contact_whatsapp: string;
+    contact_email: string;
     skip_the_line: boolean;
     free_cancellation: boolean;
     pickup_included: boolean;

@@ -56,3 +56,38 @@ export function normalizePhone(v: unknown): string | null {
   if (digits.length < 7 || digits.length > 15) return null;
   return (raw.startsWith("+") ? "+" : "") + digits;
 }
+
+export const MAX_PER_CATEGORY = 5;
+
+/**
+ * Traveler counts from a request body. Student EU is no longer sold, so it is
+ * always 0. Returns an error message when a category is over the limit.
+ */
+export function partyFromBody(
+  src: Record<string, unknown>,
+  current?: Required<PartyCounts>
+): { counts: Required<PartyCounts>; error?: string } {
+  const pick = (key: keyof PartyCounts) =>
+    src[key] !== undefined ? toInt(src[key]) : current?.[key] ?? 0;
+  const counts = {
+    num_adults: pick("num_adults"),
+    num_children: pick("num_children"),
+    num_infants: pick("num_infants"),
+    num_youth: pick("num_youth"),
+    num_student_eu: 0,
+  };
+  const total = Object.values(counts).reduce((a, b) => a + b, 0);
+  if (total === 0) return { counts, error: "Select at least one traveler." };
+  if (Object.values(counts).some((n) => n > MAX_PER_CATEGORY)) {
+    return { counts, error: `You can select up to ${MAX_PER_CATEGORY} tickets per category.` };
+  }
+  return { counts };
+}
+
+export const toSeats = (c: Required<PartyCounts>) => ({
+  numAdults: c.num_adults,
+  numChildren: c.num_children,
+  numInfants: c.num_infants,
+  numYouth: c.num_youth,
+  numStudentEu: c.num_student_eu,
+});

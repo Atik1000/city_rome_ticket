@@ -11,50 +11,49 @@ export default function DiscountModal() {
   const [email, setEmail] = useState("")
   const [notice, setNotice] = useState<TourNotice | null>(null)
   const [isLoading, setIsLoading] = useState(true)
-  const [userIPv4, setUserIPv4] = useState<string | null>(null)
+  // Which notice was dismissed, so a new or edited notice shows again right away.
+  const [dismissKey, setDismissKey] = useState<string | null>(null)
 
   useEffect(() => {
+    let cancelled = false
     const initModal = async () => {
       setIsLoading(true)
       try {
-        // Fetch user internet IPv4
-        const ipResponse = await fetch("https://api4.ipify.org?format=json")
-        const ipData = await ipResponse.json()
-        const ipv4 = ipData.ip
-        setUserIPv4(ipv4)
+        const data = await getTourNotice()
+        const activeNotice = data.results?.find((n: TourNotice) => n.is_active)
+        if (!activeNotice || cancelled) return
 
-        // Check recurrence for this specific internet IPv4
-        const lastClosedKey = `discount_modal_last_closed_ipv4_${ipv4}`
-        const lastClosed = localStorage.getItem(lastClosedKey)
-        const now = Date.now()
+        // Show each notice at most once every 12 hours per browser.
+        const key = `notice_last_closed_${activeNotice.id}_${hash(activeNotice.title + activeNotice.description)}`
+        setDismissKey(key)
+        let lastClosed: string | null = null
+        try {
+          lastClosed = localStorage.getItem(key)
+        } catch {}
         const twelveHours = 12 * 60 * 60 * 1000
-
-        if (!lastClosed || now - Number(lastClosed) > twelveHours) {
-          // Fetch notice data
-          const data = await getTourNotice()
-          if (data.results && data.results.length > 0) {
-            // Find the first active notice
-            const activeNotice = data.results.find((n: TourNotice) => n.is_active)
-            if (activeNotice) {
-              setNotice(activeNotice)
-              setIsOpen(true)
-            }
-          }
+        if (!lastClosed || Date.now() - Number(lastClosed) > twelveHours) {
+          setNotice(activeNotice)
+          setIsOpen(true)
         }
       } catch (error) {
-        console.error("Error in DiscountModal IPv4 initialization:", error)
+        console.error("Failed to load notice:", error)
       } finally {
-        setIsLoading(false)
+        if (!cancelled) setIsLoading(false)
       }
     }
 
     initModal()
+    return () => {
+      cancelled = true
+    }
   }, [])
 
   const handleClose = () => {
     setIsOpen(false)
-    if (userIPv4) {
-      localStorage.setItem(`discount_modal_last_closed_ipv4_${userIPv4}`, Date.now().toString())
+    if (dismissKey) {
+      try {
+        localStorage.setItem(dismissKey, Date.now().toString())
+      } catch {}
     }
   }
 
@@ -148,4 +147,11 @@ export default function DiscountModal() {
       </div>
     </>
   )
+}
+
+/** Short, stable fingerprint of the notice text. */
+function hash(text: string) {
+  let h = 0
+  for (let i = 0; i < text.length; i++) h = (Math.imul(31, h) + text.charCodeAt(i)) | 0
+  return (h >>> 0).toString(36)
 }

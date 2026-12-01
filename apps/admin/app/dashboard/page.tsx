@@ -145,14 +145,14 @@ export default function DashboardPage() {
           index={0}
         />
         <StatCard
-          title="Completed"
+          title="Confirmed"
           value={<CountUp value={stats?.completed_bookings ?? 0} />}
           icon={<CheckCircle2 size={22} className="text-success" />}
           chipClass="bg-success-soft"
           sub={
             <div>
               <div className="flex items-center justify-between text-xs text-muted-foreground mb-1.5">
-                <span>Completion rate</span>
+                <span>Confirmation rate</span>
                 <span className="font-bold text-foreground">{stats?.completion_rate || '0%'}</span>
               </div>
               <div className="w-full bg-secondary rounded-full h-1.5">

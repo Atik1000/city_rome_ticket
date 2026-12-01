@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@iconic/db";
 import { serializeTimeSlot, paginated } from "@iconic/db/serialize";
+import { refreshCartHolds } from "@iconic/db/inventory";
 import { admin, unauthorized, badRequest, notFound } from "../../../../../_lib/helpers";
 
 type Ctx = { params: Promise<{ tourDateId: string }> };
@@ -11,6 +12,8 @@ export async function GET(req: Request, { params }: Ctx) {
 
   const { tourDateId } = await params;
   const where = { tourDateId: Number(tourDateId) };
+  // Lapsed cart holds go back on sale before the admin sees the numbers.
+  await refreshCartHolds();
 
   const [count, slots] = await Promise.all([
     prisma.timeSlot.count({ where }),

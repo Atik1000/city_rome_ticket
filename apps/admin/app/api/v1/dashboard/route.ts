@@ -9,7 +9,7 @@ export async function GET(req: Request) {
   const [totalBookings, completedBookings, incomeAgg, totalContacts] =
     await Promise.all([
       prisma.booking.count(),
-      prisma.booking.count({ where: { status: "completed" } }),
+      prisma.booking.count({ where: { status: "confirmed" } }),
       prisma.booking.aggregate({
         _sum: { totalPrice: true },
         where: { status: { not: "cancelled" } },

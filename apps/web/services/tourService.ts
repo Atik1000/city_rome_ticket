@@ -49,6 +49,11 @@ export interface TourPlan {
     not_suitable_for: string[];
     not_allowed: string[];
     know_before_you_go: string[];
+    meeting_location_line: string;
+    meeting_location_description: string;
+    contact_name: string;
+    contact_whatsapp: string;
+    contact_email: string;
     duration_days: number | null;
     status: string;
     is_active: boolean;
@@ -266,6 +271,9 @@ export interface CartItem {
     item_price: string;
     num_youth: number;
     num_student_eu: number;
+    /** When the reserved tickets are released and the item leaves the cart. */
+    expires_at: string | null;
+    seats_held?: boolean;
     created_at: string;
     updated_at: string;
     user: number | null;

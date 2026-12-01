@@ -179,8 +179,7 @@ export default function TimesPage() {
                   slot.available_adults +
                   slot.available_children +
                   slot.available_infants +
-                  slot.available_youth +
-                  slot.available_student_eu
+                  slot.available_youth
                 }
               </p>
             </div>
@@ -193,7 +192,6 @@ export default function TimesPage() {
                   ['Child', slot.available_children],
                   ['Infant', slot.available_infants],
                   ['Youth', slot.available_youth],
-                  ['Student EU', slot.available_student_eu],
                 ].map(([label, count]) => (
                   <div
                     key={label as string}

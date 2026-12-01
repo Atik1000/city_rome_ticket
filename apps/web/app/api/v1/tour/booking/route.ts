@@ -5,21 +5,26 @@ import { after } from "next/server";
 import {
   json,
   computeItemPrice,
-  toInt,
+  partyFromBody,
+  toSeats,
   isValidEmail,
   normalizePhone,
   type PartyCounts,
 } from "../../_lib/helpers";
 import { sendBookingNotification } from "@/lib/booking-email";
+import { takeSeats, refreshCartHolds, cancelCartExpiry } from "@iconic/db/inventory";
 
 interface PendingItem extends Required<PartyCounts> {
   tourId: number;
   timeSlotId: number;
   cartItemId?: number;
+  /** Seats already taken out of the slot by the cart hold. */
+  seatsHeld?: boolean;
 }
 
 const bookingInclude = {
   items: {
+    orderBy: { id: "asc" as const },
     include: {
       tour: { include: { images: { orderBy: { sortOrder: "asc" as const } }, locations: true } },
       timeSlot: { include: { tourDate: true } },
@@ -72,14 +77,12 @@ export async function POST(req: Request) {
     if (!single || typeof single !== "object") {
       return json({ single_item: ["This field is required when book_now is true."] }, 400);
     }
+    const { counts, error } = partyFromBody(single);
+    if (error) return json({ non_field_errors: [error] }, 400);
     pending.push({
       tourId: Number(single.tour_plan),
       timeSlotId: Number(single.time_slot),
-      num_adults: toInt(single.num_adults),
-      num_children: toInt(single.num_children),
-      num_infants: toInt(single.num_infants),
-      num_youth: toInt(single.num_youth),
-      num_student_eu: toInt(single.num_student_eu),
+      ...counts,
     });
   } else {
     const ids: number[] = Array.isArray(body.cart_item_ids)
@@ -88,9 +91,17 @@ export async function POST(req: Request) {
     if (ids.length === 0) {
       return json({ non_field_errors: ["Provide cart_item_ids or book_now with single_item."] }, 400);
     }
-    const cartItems = await prisma.cartItem.findMany({ where: { id: { in: ids } } });
+    await refreshCartHolds();
+    const cartItems = await prisma.cartItem.findMany({ where: { id: { in: ids } }, orderBy: { id: "asc" } });
     if (cartItems.length !== ids.length) {
-      return json({ non_field_errors: ["One or more cart items were not found."] }, 400);
+      return json(
+        {
+          non_field_errors: [
+            "Your cart was reset because 30 minutes passed. Please add your tours again.",
+          ],
+        },
+        400
+      );
     }
     for (const c of cartItems) {
       pending.push({
@@ -102,6 +113,7 @@ export async function POST(req: Request) {
         num_youth: c.numYouth,
         num_student_eu: c.numStudentEu,
         cartItemId: c.id,
+        seatsHeld: c.seatsHeld,
       });
     }
   }
@@ -142,35 +154,16 @@ export async function POST(req: Request) {
         if (!slot || slot.tourDate.tourId !== tour.id) {
           throw new Error("Invalid time slot.");
         }
-        if (
-          slot.availableAdults < p.num_adults ||
-          slot.availableChildren < p.num_children ||
-          slot.availableInfants < p.num_infants ||
-          slot.availableYouth < p.num_youth ||
-          slot.availableStudentEu < p.num_student_eu
-        ) {
-          throw new Error(`Not enough availability for "${tour.title}" at ${slot.startTime}.`);
+        if (p.cartItemId !== undefined) {
+          // Claim the cart row inside the transaction; if the sweeper got it
+          // first the hold has lapsed and its seats are already back on sale.
+          const claimed = await tx.cartItem.deleteMany({ where: { id: p.cartItemId } });
+          if (claimed.count === 0) {
+            throw new Error("Your cart was reset because 30 minutes passed. Please add your tours again.");
+          }
         }
-
-        // Guard against concurrent bookings: only decrement while counts still cover the request.
-        const updated = await tx.timeSlot.updateMany({
-          where: {
-            id: slot.id,
-            availableAdults: { gte: p.num_adults },
-            availableChildren: { gte: p.num_children },
-            availableInfants: { gte: p.num_infants },
-            availableYouth: { gte: p.num_youth },
-            availableStudentEu: { gte: p.num_student_eu },
-          },
-          data: {
-            availableAdults: { decrement: p.num_adults },
-            availableChildren: { decrement: p.num_children },
-            availableInfants: { decrement: p.num_infants },
-            availableYouth: { decrement: p.num_youth },
-            availableStudentEu: { decrement: p.num_student_eu },
-          },
-        });
-        if (updated.count === 0) {
+        // Cart items already hold their seats; everything else takes them now.
+        if (!p.seatsHeld && !(await takeSeats(tx, slot.id, toSeats(p)))) {
           throw new Error(`Not enough availability for "${tour.title}" at ${slot.startTime}.`);
         }
 
@@ -194,7 +187,7 @@ export async function POST(req: Request) {
           userId: user?.id ?? null,
           totalPrice,
           travelerDetails: JSON.stringify(travelerDetails),
-          status: "pending",
+          status: "processing",
           fullName: contactName,
           email: contactEmail,
           country: bodyStr("country") || null,
@@ -202,13 +195,6 @@ export async function POST(req: Request) {
           items: { create: itemsData },
         },
       });
-
-      const consumed = pending
-        .map((p) => p.cartItemId)
-        .filter((id): id is number => id !== undefined);
-      if (consumed.length > 0) {
-        await tx.cartItem.deleteMany({ where: { id: { in: consumed } } });
-      }
 
       // Accounts created before the number became mandatory: keep what they just gave us.
       if (user && !user.phone && contactPhone) {
@@ -220,6 +206,8 @@ export async function POST(req: Request) {
         include: bookingInclude,
       });
     });
+
+    for (const p of pending) if (p.cartItemId !== undefined) cancelCartExpiry(p.cartItemId);
 
     // Notify the owner once the response is out, so SMTP latency never slows checkout.
     after(() =>

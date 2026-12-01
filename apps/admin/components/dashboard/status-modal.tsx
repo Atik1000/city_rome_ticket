@@ -55,7 +55,7 @@ export function StatusModal({
   const [alertType, setAlertType] = useState<'success' | 'error'>('success')
   const [alertMessage, setAlertMessage] = useState('')
 
-  const defaultBookingOptions = ["open", "in_review", "accepted", "cancelled", "completed"]
+  const defaultBookingOptions = ["processing", "confirmed", "cancelled"]
   const statusOptions = providedOptions || defaultBookingOptions
 
   const handleSave = async () => {

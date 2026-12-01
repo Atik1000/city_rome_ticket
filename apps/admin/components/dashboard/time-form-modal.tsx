@@ -48,7 +48,6 @@ export function TimeFormModal({
   const [availableChildren, setAvailableChildren] = useState<number | string>('')
   const [availableInfants, setAvailableInfants] = useState<number | string>('')
   const [availableYouth, setAvailableYouth] = useState<number | string>('')
-  const [availableStudentEU, setAvailableStudentEU] = useState<number | string>('')
 
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [alertConfig, setAlertConfig] = useState<{
@@ -70,14 +69,12 @@ export function TimeFormModal({
       setAvailableChildren(initialData.available_children)
       setAvailableInfants(initialData.available_infants)
       setAvailableYouth(initialData.available_youth)
-      setAvailableStudentEU(initialData.available_student_eu)
     } else {
       setStartTime('08:00')
       setAvailableAdults('')
       setAvailableChildren('')
       setAvailableInfants('')
       setAvailableYouth('')
-      setAvailableStudentEU('')
     }
   }, [mode, initialData, isOpen])
 
@@ -101,7 +98,7 @@ export function TimeFormModal({
         available_children: parseInt(availableChildren.toString()) || 0,
         available_infants: parseInt(availableInfants.toString()) || 0,
         available_youth: parseInt(availableYouth.toString()) || 0,
-        available_student_eu: parseInt(availableStudentEU.toString()) || 0,
+        available_student_eu: 0, // Student EU tickets are no longer sold
       }
 
       let response;
@@ -232,17 +229,6 @@ export function TimeFormModal({
                   placeholder="0"
                   value={availableYouth}
                   onChange={(e) => setAvailableYouth(e.target.value)}
-                  className="border-border"
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="studentEU">Available Student EU</Label>
-                <Input
-                  id="studentEU"
-                  type="number"
-                  placeholder="0"
-                  value={availableStudentEU}
-                  onChange={(e) => setAvailableStudentEU(e.target.value)}
                   className="border-border"
                 />
               </div>

@@ -1,5 +1,6 @@
 "use client"
 
+import { MAX_TICKETS_PER_CATEGORY } from "@/lib/tickets"
 import { useEffect, useState, useRef } from "react"
 import { toast } from "sonner"
 import {
@@ -22,10 +23,12 @@ import {
   CheckCircle2,
   AlertCircle,
   ShieldCheck,
-  Zap
+  Zap,
+  MapPin,
+  Phone,
+  Mail
 } from "lucide-react"
 import Link from "next/link"
-import { ItineraryTimeline } from "./Itinerary-timeline"
 import {
   getTourById, getTourDates, getTourTimeSlots,
   TourDate,
@@ -318,29 +321,6 @@ function TravelerCounter({
         </div>
       )}
 
-      {/* Student UE */}
-      {tour.max_student_eu > 0 && (
-        <div className="mb-4">
-          <label className="block text-sm font-semibold text-gray-900 mb-2">
-            Student EU <span className="text-gray-600 font-normal text-xs">(Age {tour.student_eu_age_min}-{tour.student_eu_age_max})</span>
-          </label>
-          <div className="flex items-center gap-4">
-            <button
-              onClick={() => onUpdateCount('students', -1, tour.max_student_eu)}
-              className="p-2 hover:bg-cream rounded-full border border-ink/20 transition-colors cursor-pointer"
-            >
-              <Minus size={16} className="text-gray-600" />
-            </button>
-            <span className="text-lg font-semibold text-gray-900 w-6 text-center">{counts.students}</span>
-            <button
-              onClick={() => onUpdateCount('students', 1, tour.max_student_eu)}
-              className="p-2 hover:bg-cream rounded-full border border-ink/20 transition-colors cursor-pointer"
-            >
-              <Plus size={16} className="text-gray-600" />
-            </button>
-          </div>
-        </div>
-      )}
 
     </div>
   )
@@ -555,7 +535,7 @@ export default function TourDetailPage({ tourId }: { tourId: number }) {
   const handleUpdateCount = (key: string, delta: number, max: number) => {
     setCounts((prev: any) => ({
       ...prev,
-      [key]: Math.max(0, Math.min(prev[key] + delta, max))
+      [key]: Math.max(0, Math.min(prev[key] + delta, max, MAX_TICKETS_PER_CATEGORY))
     }))
   }
 
@@ -757,7 +737,6 @@ export default function TourDetailPage({ tourId }: { tourId: number }) {
     // Accessing dynamic properties safely if they exist in the raw response but likely sticking to interface for type safety is better. 
     // Assuming standard fields from interface for now. To strictly follow "price_youth", "price_student_eu" mentioned in request:
     tour.price_youth ? Number(tour.price_youth) : 0,
-    tour.price_student_eu ? Number(tour.price_student_eu) : 0
   ]
   const maxPrice = Math.max(...prices).toFixed(2);
 
@@ -945,11 +924,56 @@ export default function TourDetailPage({ tourId }: { tourId: number }) {
                 )}
               </div> */}
 
-              <div className="mb-12">
-                <div className="mb-8 pb-8 border-b border-gray-200">
-                  <ItineraryTimeline locations={tour?.locations || []} />
+              {(tour.meeting_location_line || tour.contact_name) && (
+                <div className="mb-12 pb-8 border-b border-gray-200 grid grid-cols-1 md:grid-cols-2 gap-6">
+                  {tour.meeting_location_line && (
+                    <div className="rounded-2xl border border-gold/25 bg-cream/50 p-6">
+                      <p className="eyebrow mb-2">Where to meet</p>
+                      <h2 className="font-serif text-2xl font-semibold text-ink mb-4">Meeting point</h2>
+                      <div className="flex items-start gap-3">
+                        <MapPin size={20} className="text-brand shrink-0 mt-0.5" />
+                        <div>
+                          <a
+                            href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(tour.meeting_location_line)}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="font-semibold text-ink hover:text-brand underline-offset-4 hover:underline"
+                          >
+                            {tour.meeting_location_line}
+                          </a>
+                          {tour.meeting_location_description && (
+                            <p className="text-gray-600 text-sm mt-2 whitespace-pre-line">{tour.meeting_location_description}</p>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                  {tour.contact_name && (
+                    <div className="rounded-2xl border border-gold/25 bg-cream/50 p-6">
+                      <p className="eyebrow mb-2">Questions before you go?</p>
+                      <h2 className="font-serif text-2xl font-semibold text-ink mb-4">Contact person</h2>
+                      <p className="font-semibold text-ink mb-3">{tour.contact_name}</p>
+                      <div className="space-y-2 text-sm">
+                        {tour.contact_whatsapp && (
+                          <a
+                            href={`https://wa.me/${tour.contact_whatsapp.replace(/\D/g, '')}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="flex items-center gap-2 text-gray-700 hover:text-brand"
+                          >
+                            <Phone size={16} className="text-brand" /> WhatsApp: {tour.contact_whatsapp}
+                          </a>
+                        )}
+                        {tour.contact_email && (
+                          <a href={`mailto:${tour.contact_email}`} className="flex items-center gap-2 text-gray-700 hover:text-brand break-all">
+                            <Mail size={16} className="text-brand" /> {tour.contact_email}
+                          </a>
+                        )}
+                      </div>
+                    </div>
+                  )}
                 </div>
-              </div>
+              )}
 
 
               {/* Highlights & Full Description */}

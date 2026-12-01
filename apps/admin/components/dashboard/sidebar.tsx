@@ -9,6 +9,7 @@ import {
   BookOpen,
   MessageSquare,
   Bell,
+  Newspaper,
   Settings,
   LogOut,
 } from 'lucide-react'
@@ -92,6 +93,12 @@ export function Sidebar({ isMobile = false, onClose, isCollapsed = false }: Side
           icon: Bell,
           href: '/dashboard/notices',
           active: pathname.includes('/notices'),
+        },
+        {
+          label: 'Blogs',
+          icon: Newspaper,
+          href: '/dashboard/blogs',
+          active: pathname.includes('/blogs'),
         },
       ],
     },

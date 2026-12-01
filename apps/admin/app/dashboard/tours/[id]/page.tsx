@@ -7,7 +7,7 @@ import { useDispatch, useSelector } from 'react-redux'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
-import { ChevronLeft, ChevronRight, Edit, Trash2, Plus, Clock, Loader2, AlertCircle, CheckCircle2, CalendarDays } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Edit, Trash2, Plus, Clock, Loader2, AlertCircle, CheckCircle2, CalendarDays, MapPin, UserRound, Phone, Mail } from 'lucide-react'
 import { PageHeader } from '@/components/dashboard/page-header'
 import { PageLoader } from '@/components/dashboard/page-loader'
 import { StatusBadge } from '@/components/dashboard/status-badge'
@@ -15,7 +15,6 @@ import { EmptyState } from '@/components/dashboard/empty-state'
 import { AlertModalHeader } from '@/components/dashboard/modal-header'
 import { getTourPlanDetail, deleteTourPlan, TourPlan } from '@/app/lib/api'
 import { getCookie } from '@/app/lib/cookies'
-import { LocationModal } from '@/components/dashboard/location-modal'
 import { DateModal } from '@/components/dashboard/date-modal'
 import { TourFormModal } from '@/components/dashboard/tour-form-modal'
 import { fetchTourDates } from '@/app/lib/redux/tour-date-slice'
@@ -73,10 +72,8 @@ export default function TourDetailsPage() {
   const [isDeleting, setIsDeleting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [currentImageIndex, setCurrentImageIndex] = useState(0)
-  const [locationModalOpen, setLocationModalOpen] = useState(false)
   const [dateModalOpen, setDateModalOpen] = useState(false)
   const [editModalOpen, setEditModalOpen] = useState(false)
-  const [locationMode, setLocationMode] = useState<'create' | 'edit'>('create')
 
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false)
   const [alertConfig, setAlertConfig] = useState<{
@@ -313,58 +310,43 @@ export default function TourDetailsPage() {
             )}
           </Card>
 
-          {/* Locations Section - RESTORED */}
+          {/* Meeting Point & Contact Person */}
           <Card className="p-6 border-border/80 shadow-warm">
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="font-display text-lg font-semibold tracking-tight text-foreground">Locations</h2>
-              {/* <Button
-                size="sm"
-                className="bg-primary text-primary-foreground hover:bg-primary/90 flex items-center gap-2"
-                onClick={() => {
-                  setLocationMode('create')
-                  setLocationModalOpen(true)
-                }}
-              >
-                <Plus size={16} />
-                Add New Location
-              </Button> */}
-            </div>
-
-            {tour.locations.length > 0 ? (
-              <div className="space-y-2 mb-4">
-                {tour.locations.map((location) => (
-                  <div
-                    key={location.id}
-                    className="flex items-start gap-3 bg-secondary/40 p-3 rounded-lg border border-border/70"
-                  >
-                    <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-gold" aria-hidden="true" />
-                    <div className="min-w-0">
-                      <p className="text-sm font-semibold text-foreground">{location.name}</p>
-                      {location.description && (
-                        <p className="text-xs text-muted-foreground mt-0.5">
-                          {location.description}
-                        </p>
-                      )}
-                    </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+              <div>
+                <h2 className="font-display text-lg font-semibold tracking-tight text-foreground mb-4 flex items-center gap-2">
+                  <MapPin size={18} className="text-primary" /> Meeting Point
+                </h2>
+                {tour.meeting_location_line ? (
+                  <div className="bg-secondary/40 p-3 rounded-lg border border-border/70">
+                    <p className="text-sm font-semibold text-foreground">{tour.meeting_location_line}</p>
+                    {tour.meeting_location_description && (
+                      <p className="text-xs text-muted-foreground mt-1 whitespace-pre-line">{tour.meeting_location_description}</p>
+                    )}
                   </div>
-                ))}
+                ) : (
+                  <p className="text-sm text-muted-foreground italic">Not set</p>
+                )}
               </div>
-            ) : (
-              <p className="text-muted-foreground text-sm py-4 text-center">
-                No locations added yet
-              </p>
-            )}
-
-            {/* <Button
-              variant="outline"
-              className="w-full border-border text-primary hover:bg-primary/10 bg-transparent"
-              onClick={() => {
-                setLocationMode('edit')
-                setLocationModalOpen(true)
-              }}
-            >
-              Edit Locations
-            </Button> */}
+              <div className="pt-6 md:pt-0 border-t md:border-t-0 md:border-l border-border md:pl-8">
+                <h2 className="font-display text-lg font-semibold tracking-tight text-foreground mb-4 flex items-center gap-2">
+                  <UserRound size={18} className="text-primary" /> Contact Person
+                </h2>
+                {tour.contact_name ? (
+                  <div className="space-y-1.5 text-sm">
+                    <p className="font-semibold text-foreground">{tour.contact_name}</p>
+                    {tour.contact_whatsapp && (
+                      <p className="flex items-center gap-2 text-muted-foreground"><Phone size={14} /> {tour.contact_whatsapp}</p>
+                    )}
+                    {tour.contact_email && (
+                      <p className="flex items-center gap-2 text-muted-foreground"><Mail size={14} /> {tour.contact_email}</p>
+                    )}
+                  </div>
+                ) : (
+                  <p className="text-sm text-muted-foreground italic">Not set — edit the tour to add one</p>
+                )}
+              </div>
+            </div>
           </Card>
 
           {/* Inclusions & Exclusions */}
@@ -520,17 +502,6 @@ export default function TourDetailsPage() {
         onOpenChange={setEditModalOpen}
         tour={tour}
         onSaved={fetchTourDetail}
-      />
-
-      <LocationModal
-        isOpen={locationModalOpen}
-        onClose={() => setLocationModalOpen(false)}
-        onSave={() => setLocationModalOpen(false)}
-        initialLocations={tour.locations.map(loc => ({
-          ...loc,
-          id: loc.id.toString()
-        }))}
-        mode={locationMode}
       />
 
       <DateModal

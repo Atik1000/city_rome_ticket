@@ -67,6 +67,15 @@ model Tour {
   notAllowed      String @default("[]")
   knowBeforeYouGo String @default("[]")
 
+  // Single meeting point shown on the tour page (replaces the location list).
+  meetingLocationLine        String @default("")
+  meetingLocationDescription String @default("")
+
+  // Contact person shown on the tour page.
+  contactName     String @default("")
+  contactWhatsapp String @default("")
+  contactEmail    String @default("")
+
   durationDays Int?
   status       String  @default("published") // draft | published | archived
   isActive     Boolean @default(true)
@@ -128,6 +137,11 @@ model CartItem {
   numYouth     Int      @default(0)
   numStudentEu Int      @default(0)
   itemPrice    Float    @default(0)
+  // True once this item's tickets were taken out of the time slot inventory.
+  // Items created before carts held seats stay false and release nothing.
+  seatsHeld    Boolean  @default(false)
+  // When the hold lapses; the cart sweeper deletes the item and returns its seats.
+  expiresAt    DateTime?
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
   userId       Int?
@@ -142,7 +156,7 @@ model Booking {
   userType        String   @default("guest") // guest | registered | admin
   totalPrice      Float    @default(0)
   travelerDetails String   @default("[]") // JSON [{name, email}]
-  status          String   @default("pending") // pending | confirmed | completed | cancelled
+  status          String   @default("processing") // processing | confirmed | cancelled
   cancelledReason String?
   bookedByAdmin   Boolean  @default(false)
   fullName        String?
@@ -193,4 +207,19 @@ model Notice {
   description String
   isActive    Boolean  @default(true)
   createdAt   DateTime @default(now())
+}
+
+model Blog {
+  id          Int       @id @default(autoincrement())
+  title       String
+  slug        String    @unique
+  excerpt     String    @default("")
+  content     String    @default("") // Markdown
+  coverImage  String    @default("")
+  author      String    @default("")
+  category    String    @default("")
+  status      String    @default("draft") // draft | published
+  publishedAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
 }

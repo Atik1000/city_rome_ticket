@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Card } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
-import { Search, Plus, Clock, AlertCircle } from 'lucide-react'
+import { Search, Plus, Clock, AlertCircle, MapPin } from 'lucide-react'
 import { useReducedMotion } from 'framer-motion'
 import { MotionCard, staggerIn } from '@/components/motion'
 import { TourFormModal } from '@/components/dashboard/tour-form-modal'
@@ -148,19 +148,13 @@ export default function ToursPage() {
                 </div>
               )}
 
-              {/* Locations Badge */}
-              <div className="mb-4 flex flex-wrap gap-2">
-                {tour.locations.slice(0, 2).map((location) => (
-                  <Badge key={location.id} variant="secondary" className="text-xs sm:text-sm px-2 py-1">
-                    {location.name}
-                  </Badge>
-                ))}
-                {tour.locations.length > 2 && (
-                  <Badge variant="secondary" className="text-xs sm:text-sm px-2 py-1">
-                    +{tour.locations.length - 2} more
-                  </Badge>
-                )}
-              </div>
+              {/* Meeting point */}
+              {tour.meeting_location_line && (
+                <div className="mb-4 flex items-start gap-2 text-muted-foreground text-xs sm:text-sm">
+                  <MapPin size={16} className="flex-shrink-0 mt-0.5" />
+                  <span className="line-clamp-1">{tour.meeting_location_line}</span>
+                </div>
+              )}
 
               {/* View Details Button */}
               <Link href={`/dashboard/tours/${tour.id}`} className="w-full">

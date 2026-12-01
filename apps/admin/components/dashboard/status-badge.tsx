@@ -52,6 +52,7 @@ export function statusTone(status: string): StatusTone {
     case 'active':
       return 'success'
     case 'pending':
+    case 'processing':
     case 'in_review':
     case 'in-progress':
       return 'warning'
