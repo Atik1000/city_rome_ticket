@@ -9,6 +9,12 @@ import GoogleTranslate from "@/components/GoogleTranslate"
 import MotionProvider from "@/components/animation/motion-provider"
 import { Toaster } from "@/components/ui/sonner"
 import DiscountModal from "@/components/discount-modal"
+import { CompanyInfoProvider } from "@/components/CompanyInfoProvider"
+import { getSiteCompanyInfo } from "@/lib/company"
+
+// Company info (email, phone, social links) is edited in the admin panel and read
+// from the database on each request, so a change shows up without a rebuild.
+export const dynamic = "force-dynamic"
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" })
 const fraunces = Fraunces({
@@ -28,14 +34,17 @@ export const metadata: Metadata = {
   },
 }
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode
 }>) {
+  const companyInfo = await getSiteCompanyInfo()
+
   return (
     <html lang="en">
       <body className={`${inter.variable} ${fraunces.variable} font-sans antialiased`}>
+        <CompanyInfoProvider value={companyInfo}>
         <LanguageProvider>
           <StoreProvider>
             <MotionProvider>
@@ -46,6 +55,7 @@ export default function RootLayout({
             </MotionProvider>
           </StoreProvider>
         </LanguageProvider>
+        </CompanyInfoProvider>
         <Toaster position="top-center" richColors closeButton duration={30000} />
         <Analytics />
       </body>

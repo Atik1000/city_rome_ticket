@@ -105,7 +105,9 @@ export function tourDataFromPayload(p: Record<string, unknown>) {
   set("contactWhatsapp", str(p.contact_whatsapp));
   set("contactEmail", str(p.contact_email)?.toLowerCase());
 
-  set("durationDays", int(p.duration_days));
+  // Duration in hours as a min-max range; an empty value clears it.
+  if ("duration_hours_min" in p) set("durationHoursMin", num(p.duration_hours_min) ?? null);
+  if ("duration_hours_max" in p) set("durationHoursMax", num(p.duration_hours_max) ?? null);
   if (typeof p.status === "string") set("status", p.status);
   if (typeof p.is_active === "boolean") set("isActive", p.is_active);
 
@@ -176,6 +178,22 @@ export function tourPayloadErrors(p: Record<string, unknown>, creating: boolean)
   }
   if (text("contact_whatsapp") && !PHONE_RE.test(text("contact_whatsapp"))) {
     errors.contact_whatsapp = ["Enter a valid WhatsApp number, including country code."];
+  }
+  // Duration (hours) is optional, but what is given must be a sensible range.
+  const hours = (k: string): number | null => {
+    const v = p[k];
+    if (v === undefined || v === null || v === "") return null;
+    const n = Number(v);
+    if (!Number.isFinite(n) || n <= 0 || n > 240) {
+      errors[k] = ["Enter the duration in hours, e.g. 2 or 2.5."];
+      return null;
+    }
+    return n;
+  };
+  const hoursMin = hours("duration_hours_min");
+  const hoursMax = hours("duration_hours_max");
+  if (hoursMin !== null && hoursMax !== null && hoursMin > hoursMax) {
+    errors.duration_hours_max = ["Maximum duration cannot be less than the minimum."];
   }
   // Only the adult price is mandatory; the other age groups are optional.
   if (creating || has("price_adult")) {

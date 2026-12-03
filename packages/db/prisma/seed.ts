@@ -27,7 +27,8 @@ interface TourSeed {
   priceYouth: number;
   priceStudentEu: number;
   priceInfant: number;
-  durationDays: number;
+  durationHoursMin: number;
+  durationHoursMax: number;
   freeCancellation: boolean;
   pickupIncluded: boolean;
   highlights: string[];
@@ -52,7 +53,8 @@ const TOURS: TourSeed[] = [
     priceYouth: 45.0,
     priceStudentEu: 39.0,
     priceInfant: 0,
-    durationDays: 1,
+    durationHoursMin: 2,
+    durationHoursMax: 3,
     freeCancellation: true,
     pickupIncluded: false,
     highlights: [
@@ -88,7 +90,8 @@ const TOURS: TourSeed[] = [
     priceYouth: 32.0,
     priceStudentEu: 27.0,
     priceInfant: 0,
-    durationDays: 1,
+    durationHoursMin: 2,
+    durationHoursMax: 3,
     freeCancellation: true,
     pickupIncluded: false,
     highlights: [
@@ -120,7 +123,8 @@ const TOURS: TourSeed[] = [
     priceYouth: 24.0,
     priceStudentEu: 19.0,
     priceInfant: 0,
-    durationDays: 1,
+    durationHoursMin: 2,
+    durationHoursMax: 3,
     freeCancellation: true,
     pickupIncluded: false,
     highlights: [
@@ -152,7 +156,8 @@ const TOURS: TourSeed[] = [
     priceYouth: 19.0,
     priceStudentEu: 16.0,
     priceInfant: 0,
-    durationDays: 1,
+    durationHoursMin: 2,
+    durationHoursMax: 3,
     freeCancellation: true,
     pickupIncluded: false,
     highlights: [
@@ -183,7 +188,8 @@ const TOURS: TourSeed[] = [
     priceYouth: 17.0,
     priceStudentEu: 14.0,
     priceInfant: 0,
-    durationDays: 1,
+    durationHoursMin: 2,
+    durationHoursMax: 3,
     freeCancellation: true,
     pickupIncluded: false,
     highlights: [
@@ -213,7 +219,8 @@ const TOURS: TourSeed[] = [
     priceYouth: 39.0,
     priceStudentEu: 35.0,
     priceInfant: 0,
-    durationDays: 1,
+    durationHoursMin: 2,
+    durationHoursMax: 3,
     freeCancellation: true,
     pickupIncluded: false,
     highlights: [
@@ -244,7 +251,8 @@ const TOURS: TourSeed[] = [
     priceYouth: 69.0,
     priceStudentEu: 59.0,
     priceInfant: 0,
-    durationDays: 1,
+    durationHoursMin: 2,
+    durationHoursMax: 3,
     freeCancellation: true,
     pickupIncluded: true,
     highlights: [
@@ -274,7 +282,8 @@ const TOURS: TourSeed[] = [
     priceYouth: 18.0,
     priceStudentEu: 15.0,
     priceInfant: 0,
-    durationDays: 1,
+    durationHoursMin: 2,
+    durationHoursMax: 3,
     freeCancellation: true,
     pickupIncluded: false,
     highlights: [
@@ -402,7 +411,8 @@ async function main() {
         priceYouth: t.priceYouth,
         priceStudentEu: t.priceStudentEu,
         priceInfant: t.priceInfant,
-        durationDays: t.durationDays,
+        durationHoursMin: t.durationHoursMin,
+        durationHoursMax: t.durationHoursMax,
         freeCancellation: t.freeCancellation,
         pickupIncluded: t.pickupIncluded,
         highlights: JSON.stringify(t.highlights),

@@ -13,6 +13,7 @@ import {
   Minus,
   Plus,
   Clock,
+  CalendarCheck,
   Users,
   Car,
   Users2,
@@ -764,10 +765,19 @@ export default function TourDetailPage({ tourId }: { tourId: number }) {
               </div>
             )}
 
-            {/* Rating and Reviews */}
-            <div className="flex items-center gap-2">
-              <span className="text-muted-foreground text-sm">• Activity provider: {tour.duration_days} day(s)</span>
-            </div>
+            {tour.free_cancellation && (
+              <div className="inline-flex items-center gap-1.5 bg-cream border border-gold/50 text-ink px-3 py-1 rounded-full font-semibold text-xs uppercase tracking-[0.12em]">
+                <CalendarCheck size={12} className="text-gold" />
+                Free cancellation within 24 hours
+              </div>
+            )}
+
+            {tour.duration_label && (
+              <div className="inline-flex items-center gap-1.5 text-sm text-muted-foreground">
+                <Clock size={14} className="text-gold" />
+                Duration: {tour.duration_label}
+              </div>
+            )}
 
             {/* Action Buttons */}
             <div className="flex gap-2 ml-auto">
@@ -893,11 +903,11 @@ export default function TourDetailPage({ tourId }: { tourId: number }) {
                   </div>
                 </div>
 
-                {tour.duration_days && (
+                {tour.duration_label && (
                   <div className="flex items-start gap-4">
                     <Clock size={24} className="text-teal-600 flex-shrink-0 mt-0.5" />
                     <div>
-                      <p className="font-semibold text-gray-900 text-sm">Duration {tour.duration_days} day(s)</p>
+                      <p className="font-semibold text-gray-900 text-sm">Duration {tour.duration_label}</p>
                       <p className="text-gray-600 text-sm">Check availability to see starting times</p>
                     </div>
                   </div>

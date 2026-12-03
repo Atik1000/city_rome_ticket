@@ -9,7 +9,7 @@ import { isLoggedIn, getUserProfile, updateUserProfile } from "@/services/authSe
 import { Loader2, User, Mail, Globe, Check, AlertCircle, ShieldCheck, ChevronsUpDown } from "lucide-react"
 import { toast } from "sonner"
 import { motion } from "framer-motion"
-import { BookingSuccessModal } from "@/components/booking-success-modal"
+import { BookingSuccessModal, type BookedTourContact } from "@/components/booking-success-modal"
 import {
     Command,
     CommandEmpty,
@@ -27,6 +27,26 @@ import { cn } from "@/lib/utils"
 import { countries } from "@/lib/countries"
 import { WhatsAppInput, parseWhatsApp, findCountry } from "@/components/whatsapp-input"
 
+
+/**
+ * One contact per booked tour, in booking order. The same tour booked for two
+ * time slots is listed once.
+ */
+function tourContactsFrom(booking: any): BookedTourContact[] {
+    const contacts = new Map<string, BookedTourContact>()
+    for (const item of Array.isArray(booking?.items) ? booking.items : []) {
+        const tour = item?.tour_plan
+        if (!tour || typeof tour !== "object" || contacts.has(String(tour.id))) continue
+        contacts.set(String(tour.id), {
+            tourId: tour.id,
+            tourTitle: tour.title || "Your tour",
+            contactName: tour.contact_name || undefined,
+            contactWhatsapp: tour.contact_whatsapp || undefined,
+            contactEmail: tour.contact_email || undefined,
+        })
+    }
+    return [...contacts.values()]
+}
 
 type PartyItem = {
     tour_plan: number | string
@@ -81,6 +101,7 @@ export default function CheckoutPage() {
         id?: number | string
         total_price?: string
         email?: string
+        tourContacts?: BookedTourContact[]
     }>({})
 
     const showMessage = (title: string, content: string, onClose?: () => void) => {
@@ -303,6 +324,7 @@ export default function CheckoutPage() {
                 id: booking?.id,
                 total_price: booking?.total_price,
                 email: booking?.email || accountEmail || guestDetails.email || undefined,
+                tourContacts: tourContactsFrom(booking),
             })
             setSuccessOpen(true)
 
@@ -544,6 +566,7 @@ export default function CheckoutPage() {
                 }}
                 bookingId={successBooking.id}
                 totalPrice={successBooking.total_price}
+                tourContacts={successBooking.tourContacts}
             />
 
         </div>

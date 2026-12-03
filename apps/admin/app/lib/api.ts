@@ -110,7 +110,10 @@ export interface TourPlan {
     not_suitable_for: string[];
     not_allowed: string[];
     know_before_you_go: string[];
-    duration_days: number | null;
+    duration_hours_min: number | null;
+    duration_hours_max: number | null;
+    /** Ready-to-show text such as "2 - 3 hours"; null when no duration is set. */
+    duration_label: string | null;
     status: string;
     is_active: boolean;
     image_ids?: number[];
@@ -1103,4 +1106,40 @@ export const getDashboardStats = async (token: string): Promise<DashboardStats> 
     }
 
     return responseData as DashboardStats;
+};
+
+/** Company Info shown on the public website; every field is optional ("" = not set). */
+export interface CompanyInfo {
+    email: string;
+    phone: string;
+    facebook: string;
+    instagram: string;
+    tiktok: string;
+}
+
+export const getCompanyInfo = async (token: string): Promise<CompanyInfo> => {
+    const response = await fetch(`${API_BASE_URL}/settings/company`, {
+        method: "GET",
+        headers: {
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${token}`
+        },
+    });
+    const responseData = await response.json();
+    if (!response.ok) throw responseData;
+    return responseData as CompanyInfo;
+};
+
+export const updateCompanyInfo = async (token: string, data: CompanyInfo): Promise<CompanyInfo> => {
+    const response = await fetch(`${API_BASE_URL}/settings/company`, {
+        method: "PUT",
+        headers: {
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${token}`
+        },
+        body: JSON.stringify(data),
+    });
+    const responseData = await response.json();
+    if (!response.ok) throw responseData;
+    return responseData as CompanyInfo;
 };

@@ -76,7 +76,10 @@ model Tour {
   contactWhatsapp String @default("")
   contactEmail    String @default("")
 
-  durationDays Int?
+  // Legacy; replaced by the hours range below. Kept so `db push` never drops a column.
+  durationDays     Int?
+  durationHoursMin Float?
+  durationHoursMax Float?
   status       String  @default("published") // draft | published | archived
   isActive     Boolean @default(true)
   createdAt    DateTime @default(now())
@@ -222,4 +225,11 @@ model Blog {
   publishedAt DateTime?
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
+}
+
+// Site-wide key/value settings (Company Info on the admin Settings page).
+model Setting {
+  key       String   @id
+  value     String   @default("")
+  updatedAt DateTime @updatedAt
 }

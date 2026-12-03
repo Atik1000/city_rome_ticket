@@ -4,6 +4,8 @@ import React from "react"
 import Link from "next/link"
 import Navbar from "@/components/navbar"
 import Footer from "@/components/footer"
+import { useCompanyInfo } from "@/components/CompanyInfoProvider"
+import { telHref } from "@/lib/company-info"
 import {
   Users,
   CalendarDays,
@@ -39,6 +41,7 @@ const highlights = [
 ]
 
 export default function AboutUsPage() {
+  const company = useCompanyInfo()
   return (
     <div className="min-h-screen bg-background font-sans text-ink">
       <Navbar />
@@ -217,19 +220,19 @@ export default function AboutUsPage() {
 
                 <div className="mt-6 space-y-3">
                   <a
-                    href="mailto:info@iconicrometours.com"
+                    href={`mailto:${company.email}`}
                     className="group flex items-center gap-3 text-sm text-white/90 hover:text-white transition-colors"
                   >
                     <Mail size={18} className="text-white shrink-0" />
-                    <span className="break-all">info@iconicrometours.com</span>
+                    <span className="break-all">{company.email}</span>
                   </a>
 
                   <a
-                    href="tel:+393710462213"
+                    href={telHref(company.phone)}
                     className="group flex items-center gap-3 text-sm text-white/90 hover:text-white transition-colors"
                   >
                     <Phone size={18} className="text-white shrink-0" />
-                    +39 371 046 2213
+                    {company.phone}
                   </a>
                 </div>
               </div>

@@ -259,7 +259,7 @@ export default function BookingDetailsPage() {
                                 <StatusBadge status="skip the line" tone="info" className="justify-center py-1" />
                               )}
                               {tourPlan.free_cancellation && (
-                                <StatusBadge status="free cancellation" tone="success" className="justify-center py-1" />
+                                <StatusBadge status="free cancellation" label="free cancellation within 24 hours" tone="success" className="justify-center py-1" />
                               )}
                               {tourPlan.pickup_included && (
                                 <StatusBadge status="pickup included" tone="info" className="justify-center py-1" />

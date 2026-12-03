@@ -1,10 +1,17 @@
 import nodemailer from "nodemailer";
+import { getSiteCompanyInfo } from "./company";
 
 /** Where new-booking notifications go. Override with BOOKING_NOTIFY_EMAIL (comma-separated for several). */
 const NOTIFY_TO = process.env.BOOKING_NOTIFY_EMAIL || "iconicrometours@gmail.com";
 
-/** WhatsApp number shown to customers in their confirmation email (same as the site footer). */
-const SUPPORT_WHATSAPP = process.env.SUPPORT_WHATSAPP || "+39 371 046 2213";
+/**
+ * WhatsApp number shown to customers in their confirmation email: the same
+ * company phone as the site footer (admin Settings → Company Info), unless the
+ * SUPPORT_WHATSAPP env var overrides it.
+ */
+async function supportWhatsapp(): Promise<string> {
+  return process.env.SUPPORT_WHATSAPP || (await getSiteCompanyInfo()).phone;
+}
 
 export interface BookingEmailData {
   id: number;
@@ -190,6 +197,7 @@ async function sendCustomerConfirmation(b: BookingEmailData): Promise<void> {
       return;
     }
 
+    const SUPPORT_WHATSAPP = await supportWhatsapp();
     const firstName = oneLine(b.fullName).split(" ")[0] || "there";
     const td = 'style="padding:8px 12px 8px 0;vertical-align:top"';
     const h2 = 'style="font-size:15px;margin:24px 0 8px;color:#234f8b"';

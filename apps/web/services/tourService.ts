@@ -54,7 +54,10 @@ export interface TourPlan {
     contact_name: string;
     contact_whatsapp: string;
     contact_email: string;
-    duration_days: number | null;
+    duration_hours_min: number | null;
+    duration_hours_max: number | null;
+    /** Ready-to-show text such as "2 - 3 hours"; null when no duration is set. */
+    duration_label: string | null;
     status: string;
     is_active: boolean;
     created_at: string;
@@ -70,8 +73,8 @@ export interface TourPlanResponse {
 
 export interface TourFilterParams {
     page?: number;
-    duration_days_min?: number;
-    duration_days_max?: number;
+    duration_hours_min?: number;
+    duration_hours_max?: number;
     price_adult_min?: number;
     price_adult_max?: number;
     search?: string;
@@ -83,8 +86,8 @@ export async function getTourPlans(params: TourFilterParams = {}): Promise<TourP
     if (params.page) queryParams.append("page", params.page.toString());
     else queryParams.append("page", "1");
 
-    if (params.duration_days_min !== undefined) queryParams.append("duration_days_min", params.duration_days_min.toString());
-    if (params.duration_days_max !== undefined) queryParams.append("duration_days_max", params.duration_days_max.toString());
+    if (params.duration_hours_min !== undefined) queryParams.append("duration_hours_min", params.duration_hours_min.toString());
+    if (params.duration_hours_max !== undefined) queryParams.append("duration_hours_max", params.duration_hours_max.toString());
     if (params.price_adult_min !== undefined) queryParams.append("price_adult_min", params.price_adult_min.toString());
     if (params.price_adult_max !== undefined) queryParams.append("price_adult_max", params.price_adult_max.toString());
     if (params.search) queryParams.append("search", params.search);

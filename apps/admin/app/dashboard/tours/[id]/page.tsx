@@ -240,10 +240,10 @@ export default function TourDetailsPage() {
               <p className="font-display text-3xl font-semibold tracking-tight text-primary tabular-nums">${tour.price_adult}</p>
             </div>
             <div className="gold-hairline" aria-hidden="true" />
-            {tour.duration_days && (
+            {tour.duration_label && (
               <div className="flex items-center gap-2">
                 <Clock className="text-muted-foreground" size={20} />
-                <span className="text-foreground font-medium">{tour.duration_days} Days</span>
+                <span className="text-foreground font-medium">{tour.duration_label}</span>
               </div>
             )}
             <div className="flex flex-wrap items-center gap-2">
@@ -255,7 +255,7 @@ export default function TourDetailsPage() {
                 <StatusBadge status="skip the line" tone="info" />
               )}
               {tour.free_cancellation && (
-                <StatusBadge status="free cancellation" tone="success" />
+                <StatusBadge status="free cancellation" label="free cancellation within 24 hours" tone="success" />
               )}
               {tour.pickup_included && (
                 <StatusBadge status="pickup included" tone="info" />

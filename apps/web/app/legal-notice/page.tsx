@@ -3,8 +3,11 @@
 import React from "react"
 import Navbar from "@/components/navbar"
 import Footer from "@/components/footer"
+import { useCompanyInfo } from "@/components/CompanyInfoProvider"
+import { telHref } from "@/lib/company-info"
 
 export default function LegalNoticePage() {
+    const company = useCompanyInfo()
     return (
         <div className="min-h-screen bg-background font-sans text-[#2A2118]">
             <Navbar />
@@ -19,7 +22,7 @@ export default function LegalNoticePage() {
                         <h2 className="font-serif text-2xl font-semibold text-ink mb-4">1. Identification</h2>
                         <p>
                             This website is operated by Iconic Rome Tickets. Our official address is located in Via santamaura 32, Italy.
-                            For any inquiries, you can contact us at <a href="mailto:info@iconicrometours.com">info@iconicrometours.com</a> or via phone at +39 371 046 2213.
+                            For any inquiries, you can contact us at <a href={`mailto:${company.email}`}>{company.email}</a> or via phone at <a href={telHref(company.phone)}>{company.phone}</a>.
                         </p>
                     </section>
 

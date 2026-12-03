@@ -7,6 +7,8 @@ import Footer from "@/components/footer"
 import { Mail, Phone, MapPin, Lightbulb, ArrowUpRight, Loader2 } from "lucide-react"
 import { toast } from "sonner"
 import { sendContactMessage } from "@/services/tourService"
+import { useCompanyInfo } from "@/components/CompanyInfoProvider"
+import { telHref } from "@/lib/company-info"
 
 const emptyForm = {
   first_name: "",
@@ -21,6 +23,7 @@ const labelClass =
   "block text-[11px] font-semibold uppercase tracking-[0.14em] text-ink/60 mb-2"
 
 export default function Contact() {
+  const company = useCompanyInfo()
   const [formData, setFormData] = useState(emptyForm)
   const [isLoading, setIsLoading] = useState(false)
 
@@ -107,24 +110,24 @@ export default function Contact() {
 
                 <div className="mt-7 border-y border-white/15 divide-y divide-white/15">
                   <a
-                    href="mailto:info@iconicrometours.com"
+                    href={`mailto:${company.email}`}
                     className="group flex items-start gap-4 py-5"
                   >
                     <Mail size={22} className="text-white shrink-0 mt-0.5" />
                     <div className="leading-tight">
                       <p className="font-semibold">Email us</p>
                       <p className="mt-1 text-sm text-white/80 break-all group-hover:text-white transition-colors">
-                        info@iconicrometours.com
+                        {company.email}
                       </p>
                     </div>
                   </a>
 
-                  <a href="tel:+393710462213" className="group flex items-start gap-4 py-5">
+                  <a href={telHref(company.phone)} className="group flex items-start gap-4 py-5">
                     <Phone size={22} className="text-white shrink-0 mt-0.5" />
                     <div className="leading-tight">
                       <p className="font-semibold">Call our team</p>
                       <p className="mt-1 text-sm text-white/80 group-hover:text-white transition-colors">
-                        +39 371 046 2213
+                        {company.phone}
                       </p>
                       <p className="mt-1 text-xs text-white/55">Mon&ndash;Sat, 9:00&ndash;18:00</p>
                     </div>

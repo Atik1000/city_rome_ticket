@@ -1,8 +1,18 @@
 "use client"
 
-import { Ticket, Wallet } from "lucide-react"
+import { Mail, MessageCircle, Ticket, Wallet } from "lucide-react"
 import { motion } from "framer-motion"
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog"
+import { whatsappHref } from "@/lib/company-info"
+
+/** The contact person of one booked tour. */
+export interface BookedTourContact {
+    tourId: number | string
+    tourTitle: string
+    contactName?: string
+    contactWhatsapp?: string
+    contactEmail?: string
+}
 
 interface BookingSuccessModalProps {
     open: boolean
@@ -10,6 +20,8 @@ interface BookingSuccessModalProps {
     onClose: () => void
     bookingId?: number | string
     totalPrice?: string
+    /** One entry per booked tour; a cart with several tours lists each tour's own contact. */
+    tourContacts?: BookedTourContact[]
 }
 
 /** Small dots that burst out from the check mark once it has been drawn. */
@@ -88,14 +100,23 @@ function AnimatedCheck() {
     )
 }
 
-export function BookingSuccessModal({ open, onClose, bookingId, totalPrice }: BookingSuccessModalProps) {
+export function BookingSuccessModal({ open, onClose, bookingId, totalPrice, tourContacts = [] }: BookingSuccessModalProps) {
+    // Only tours that actually have a way to be reached are worth listing.
+    const contacts = tourContacts.filter((c) => c.contactWhatsapp || c.contactEmail)
+
     return (
         <Dialog open={open} onOpenChange={(next) => { if (!next) onClose() }}>
             <DialogContent
                 showCloseButton={false}
+                // Focus the dialog itself, not the Done button at the bottom: with tour
+                // contacts listed the modal can scroll, and it must open at the top.
+                onOpenAutoFocus={(e) => {
+                    e.preventDefault()
+                    ;(e.currentTarget as HTMLElement).focus()
+                }}
                 // The sticky navbar sits at z-[100]; stay above it so it can't cover the check mark.
                 overlayClassName="z-[110] bg-black/60 backdrop-blur-[2px]"
-                className="z-[110] max-h-[calc(100dvh-2rem)] overflow-y-auto gap-0 p-0 border-gold/30 bg-white rounded-3xl shadow-2xl sm:max-w-2xl"
+                className="z-[110] max-h-[calc(100dvh-2rem)] overflow-y-auto gap-0 p-0 outline-none border-gold/30 bg-white rounded-3xl shadow-2xl sm:max-w-2xl"
             >
                 {/* Gold hairline */}
                 <div aria-hidden="true" className="h-1.5 bg-gradient-to-r from-gold/0 via-gold to-gold/0" />
@@ -148,10 +169,61 @@ export function BookingSuccessModal({ open, onClose, bookingId, totalPrice }: Bo
                         </motion.div>
                     )}
 
+                    {contacts.length > 0 && (
+                        <motion.section
+                            initial={{ opacity: 0, y: 12 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            transition={{ duration: 0.4, delay: 0.85 }}
+                            aria-labelledby="booking-contacts-heading"
+                            className="mt-8 text-left"
+                        >
+                            <h3 id="booking-contacts-heading" className="font-serif text-xl font-semibold text-ink">
+                                {contacts.length > 1 ? "Your tour contacts" : "Your tour contact"}
+                            </h3>
+                            <p className="mt-1 text-sm leading-relaxed text-ink/65">
+                                {contacts.length > 1
+                                    ? "Each tour has its own contact person. Feel free to reach out to them if you have any questions before your tour."
+                                    : "Feel free to reach out to your contact person if you have any questions before your tour."}
+                            </p>
+
+                            <ul className="mt-4 space-y-3">
+                                {contacts.map((c) => (
+                                    <li key={c.tourId} className="rounded-2xl border border-gold/25 bg-[#FAF7F2] px-5 py-4">
+                                        <p className="text-base font-semibold leading-snug text-ink">{c.tourTitle}</p>
+                                        {c.contactName && (
+                                            <p className="mt-1 text-sm text-ink/65">Contact person: {c.contactName}</p>
+                                        )}
+                                        <div className="mt-3 flex flex-col gap-2 text-sm sm:flex-row sm:flex-wrap sm:gap-x-6">
+                                            {c.contactWhatsapp && (
+                                                <a
+                                                    href={whatsappHref(c.contactWhatsapp)}
+                                                    target="_blank"
+                                                    rel="noopener noreferrer"
+                                                    className="inline-flex items-center gap-2 font-medium text-brand underline-offset-4 hover:underline"
+                                                >
+                                                    <MessageCircle size={16} className="shrink-0" aria-hidden="true" />
+                                                    WhatsApp: {c.contactWhatsapp}
+                                                </a>
+                                            )}
+                                            {c.contactEmail && (
+                                                <a
+                                                    href={`mailto:${c.contactEmail}`}
+                                                    className="inline-flex items-center gap-2 break-all font-medium text-brand underline-offset-4 hover:underline"
+                                                >
+                                                    <Mail size={16} className="shrink-0" aria-hidden="true" />
+                                                    {c.contactEmail}
+                                                </a>
+                                            )}
+                                        </div>
+                                    </li>
+                                ))}
+                            </ul>
+                        </motion.section>
+                    )}
+
                     <button
                         type="button"
                         onClick={onClose}
-                        autoFocus
                         className="btn-premium mt-8 w-full py-4 text-lg"
                     >
                         Done

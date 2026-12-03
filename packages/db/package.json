@@ -8,7 +8,8 @@
     ".": "./src/index.ts",
     "./auth": "./src/auth.ts",
     "./serialize": "./src/serialize.ts",
-    "./inventory": "./src/inventory.ts"
+    "./inventory": "./src/inventory.ts",
+    "./company": "./src/company.ts"
   },
   "scripts": {
     "db:generate": "prisma generate",

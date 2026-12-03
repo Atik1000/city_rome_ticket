@@ -69,7 +69,8 @@ const initialFormState = {
     skip_the_line: true,
     free_cancellation: true,
     pickup_included: false,
-    duration_days: '' as any,
+    duration_hours_min: '' as any,
+    duration_hours_max: '' as any,
     is_active: true,
 }
 
@@ -130,7 +131,8 @@ export function TourFormModal({ open, onOpenChange, tour, onSaved }: TourFormMod
                 skip_the_line: tour.skip_the_line ?? true,
                 free_cancellation: tour.free_cancellation ?? true,
                 pickup_included: tour.pickup_included ?? false,
-                duration_days: tour.duration_days ?? '',
+                duration_hours_min: tour.duration_hours_min ?? '',
+                duration_hours_max: tour.duration_hours_max ?? '',
                 is_active: tour.is_active ?? true,
             })
             setHighlights(tour.highlights || [])
@@ -203,7 +205,9 @@ export function TourFormModal({ open, onOpenChange, tour, onSaved }: TourFormMod
                 infant_age_max: parseNumber(formData.infant_age_max),
                 youth_age_min: parseNumber(formData.youth_age_min),
                 youth_age_max: parseNumber(formData.youth_age_max),
-                duration_days: parseNumber(formData.duration_days),
+                // Optional: an empty box is sent as "" and clears the value.
+                duration_hours_min: formData.duration_hours_min,
+                duration_hours_max: formData.duration_hours_max,
                 highlights,
                 includes,
                 excludes,
@@ -750,8 +754,8 @@ export function TourFormModal({ open, onOpenChange, tour, onSaved }: TourFormMod
 
                                     <div className="flex items-center justify-between p-3 bg-secondary/30 rounded-lg">
                                         <div className="space-y-0.5">
-                                            <Label>Free Cancellation</Label>
-                                            <p className="text-xs text-muted-foreground">Allow full refund</p>
+                                            <Label>Free cancellation within 24 hours</Label>
+                                            <p className="text-xs text-muted-foreground">Allow a full refund</p>
                                         </div>
                                         <Switch
                                             checked={formData.free_cancellation}
@@ -773,14 +777,36 @@ export function TourFormModal({ open, onOpenChange, tour, onSaved }: TourFormMod
                                     </div>
 
                                     <div className="space-y-2 p-3 bg-secondary/30 rounded-lg">
-                                        <Label>Duration (Days)</Label>
-                                        <Input
-                                            type="number"
-                                            placeholder="e.g. 1"
-                                            value={formData.duration_days}
-                                            onChange={e => setFormData({ ...formData, duration_days: e.target.value })}
-                                            className="border-border bg-background"
-                                        />
+                                        <Label htmlFor="duration-hours-min">Duration (Hours)</Label>
+                                        <div className="flex items-center gap-2">
+                                            <Input
+                                                id="duration-hours-min"
+                                                type="number"
+                                                min="0"
+                                                step="0.5"
+                                                inputMode="decimal"
+                                                placeholder="Min, e.g. 2"
+                                                aria-label="Minimum duration in hours"
+                                                value={formData.duration_hours_min}
+                                                onChange={e => setFormData({ ...formData, duration_hours_min: e.target.value })}
+                                                className="border-border bg-background"
+                                            />
+                                            <span className="text-muted-foreground" aria-hidden="true">–</span>
+                                            <Input
+                                                type="number"
+                                                min="0"
+                                                step="0.5"
+                                                inputMode="decimal"
+                                                placeholder="Max, e.g. 3"
+                                                aria-label="Maximum duration in hours"
+                                                value={formData.duration_hours_max}
+                                                onChange={e => setFormData({ ...formData, duration_hours_max: e.target.value })}
+                                                className="border-border bg-background"
+                                            />
+                                        </div>
+                                        <p className="text-xs text-muted-foreground">
+                                            Shown as &ldquo;2 - 3 hours&rdquo;. Fill one box for a fixed duration.
+                                        </p>
                                     </div>
                                 </div>
                             </div>

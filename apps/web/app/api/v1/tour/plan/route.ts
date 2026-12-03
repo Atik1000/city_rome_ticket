@@ -23,14 +23,28 @@ export async function GET(req: Request) {
       { description: { contains: search } },
     ];
   }
-  const durMin = num("duration_days_min");
-  const durMax = num("duration_days_max");
-  if (durMin !== undefined || durMax !== undefined) {
-    where.durationDays = {
-      ...(durMin !== undefined ? { gte: durMin } : {}),
-      ...(durMax !== undefined ? { lte: durMax } : {}),
-    };
+  // Duration filter in hours: a tour matches when its min-max range overlaps the
+  // requested one (a tour with a single value counts as that exact duration).
+  const durMin = num("duration_hours_min");
+  const durMax = num("duration_hours_max");
+  const durationFilters: Record<string, unknown>[] = [];
+  if (durMin !== undefined) {
+    durationFilters.push({
+      OR: [
+        { durationHoursMax: { gte: durMin } },
+        { durationHoursMax: null, durationHoursMin: { gte: durMin } },
+      ],
+    });
   }
+  if (durMax !== undefined) {
+    durationFilters.push({
+      OR: [
+        { durationHoursMin: { lte: durMax } },
+        { durationHoursMin: null, durationHoursMax: { lte: durMax } },
+      ],
+    });
+  }
+  if (durationFilters.length > 0) where.AND = durationFilters;
   const priceMin = num("price_adult_min");
   const priceMax = num("price_adult_max");
   if (priceMin !== undefined || priceMax !== undefined) {

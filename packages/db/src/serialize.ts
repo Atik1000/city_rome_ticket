@@ -24,6 +24,20 @@ const parseArr = (s: string): string[] => {
   }
 };
 
+const hoursText = (n: number) => String(Math.round(n * 100) / 100);
+
+/** "2 - 3 hours", "1 hour", or null when the tour has no duration set. */
+export function formatDurationHours(
+  min: number | null | undefined,
+  max: number | null | undefined
+): string | null {
+  const lo = min ?? max;
+  const hi = max ?? min;
+  if (lo == null || hi == null) return null;
+  if (lo === hi) return `${hoursText(lo)} ${lo === 1 ? "hour" : "hours"}`;
+  return `${hoursText(Math.min(lo, hi))} - ${hoursText(Math.max(lo, hi))} hours`;
+}
+
 export function serializeImage(i: TourImage) {
   return { id: i.id, file: i.file, status: i.status };
 }
@@ -81,7 +95,9 @@ export function serializeTour(
     contact_name: t.contactName,
     contact_whatsapp: t.contactWhatsapp,
     contact_email: t.contactEmail,
-    duration_days: t.durationDays,
+    duration_hours_min: t.durationHoursMin,
+    duration_hours_max: t.durationHoursMax,
+    duration_label: formatDurationHours(t.durationHoursMin, t.durationHoursMax),
     status: t.status,
     is_active: t.isActive,
     created_at: t.createdAt.toISOString(),

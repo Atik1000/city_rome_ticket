@@ -141,10 +141,10 @@ export default function ToursPage() {
               </p>
 
               {/* Duration */}
-              {tour.duration_days && (
+              {tour.duration_label && (
                 <div className="flex items-center gap-2 text-muted-foreground text-xs sm:text-sm mb-4">
                   <Clock size={16} className="flex-shrink-0" />
-                  <span className="font-medium">{tour.duration_days} Days</span>
+                  <span className="font-medium">{tour.duration_label}</span>
                 </div>
               )}
 

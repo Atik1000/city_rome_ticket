@@ -23,6 +23,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { Plus, Edit, Trash2, Users } from 'lucide-react'
+import { CompanyInfoCard } from '@/components/dashboard/company-info-card'
 import { UserFormModal } from '@/components/dashboard/user-form-modal'
 import { PageHeader } from '@/components/dashboard/page-header'
 import { PageLoader } from '@/components/dashboard/page-loader'
@@ -113,7 +114,7 @@ export default function SettingsPage() {
       <PageHeader
         eyebrow="Administration"
         title="Settings"
-        description="Manage users and system configurations"
+        description="Manage company info, users and system configurations"
         actions={
           <Button
             onClick={handleAddUser}
@@ -124,6 +125,9 @@ export default function SettingsPage() {
           </Button>
         }
       />
+
+      {/* Company Info: contact details and social links shown on the website */}
+      <CompanyInfoCard token={token} />
 
       {/* Users Table - Responsive */}
       <Card className="border-border/80 overflow-hidden shadow-warm p-0 gap-0">

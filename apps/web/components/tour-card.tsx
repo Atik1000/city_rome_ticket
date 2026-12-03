@@ -38,10 +38,10 @@ export default function TourCard({ tour }: { tour: TourPlan }) {
             )}
           </div>
 
-          {tour.duration_days != null && (
+          {tour.duration_label && (
             <span className="absolute bottom-3 left-3 inline-flex items-center gap-1 rounded-full bg-espresso/70 border border-white/20 backdrop-blur px-2.5 py-1 text-[11px] font-medium text-white">
               <Clock size={12} className="text-white" />
-              {tour.duration_days === 1 ? "Day trip" : `${tour.duration_days} days`}
+              {tour.duration_label}
             </span>
           )}
 
