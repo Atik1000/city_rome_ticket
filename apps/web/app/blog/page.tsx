@@ -6,9 +6,10 @@ import { getPublishedBlogs, toBlogCard } from "@/lib/blog";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Travel Journal | Iconic Rome Tickets",
+  title: "Rome Travel Blog: Tips, Guides & Itineraries | Iconic Rome Tours",
   description:
     "Ticket tips, itinerary ideas, and local insights to help you explore Rome and Italy without wasting time in long lines.",
+  alternates: { canonical: "/blog" },
 };
 
 export default async function BlogIndex() {

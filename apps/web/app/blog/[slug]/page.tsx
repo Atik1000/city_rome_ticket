@@ -11,13 +11,16 @@ type Props = { params: Promise<{ slug: string }> };
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const blog = await getPublishedBlog((await params).slug);
   if (!blog) return {};
+  // Posts without an excerpt still need a description of their own.
+  const description =
+    blog.excerpt?.trim() || `Read "${blog.title}" on the Iconic Rome Tours travel blog.`;
   return {
-    title: `${blog.title} | Iconic Rome Tickets`,
-    description: blog.excerpt || undefined,
+    title: `${blog.title} | Iconic Rome Tours`,
+    description,
     alternates: { canonical: `/blog/${blog.slug}` },
     openGraph: {
       title: blog.title,
-      description: blog.excerpt || undefined,
+      description,
       type: "article",
       images: blog.coverImage ? [blog.coverImage] : undefined,
     },
