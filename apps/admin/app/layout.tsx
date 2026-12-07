@@ -27,8 +27,12 @@ export const metadata: Metadata = {
     maximumScale: 1,
   },
   icons: {
-    icon: '/iconic-icon.svg',
-    apple: '/iconic-icon.svg',
+    icon: [
+      { url: '/favicon.ico', sizes: 'any' },
+      { url: '/icon-32.png', type: 'image/png', sizes: '32x32' },
+      { url: '/icon-192.png', type: 'image/png', sizes: '192x192' },
+    ],
+    apple: '/apple-icon.png',
   },
 }
 

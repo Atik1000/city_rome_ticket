@@ -71,11 +71,11 @@ export default function LoginPage() {
           <div className="leading-tight">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src="/images/logo-iconic-rome-tours-light.png"
+              src="/images/logo-light.png"
               alt="Iconic Rome Tours"
-              width={458}
-              height={237}
-              className="h-auto w-[170px] object-contain"
+              width={900}
+              height={340}
+              className="h-auto w-[260px] object-contain"
             />
             <p className="mt-2 text-[10px] uppercase tracking-[0.25em] text-white font-semibold">
               Admin Panel
@@ -127,11 +127,11 @@ export default function LoginPage() {
           <div className="mb-10 lg:hidden">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src="/images/logo-iconic-rome-tours.png"
+              src="/images/logo.png"
               alt="Iconic Rome Tours"
-              width={458}
-              height={237}
-              className="h-auto w-[140px] object-contain"
+              width={900}
+              height={340}
+              className="h-auto w-[200px] object-contain"
             />
             <p className="mt-2 text-[10px] uppercase tracking-[0.25em] text-gold font-semibold">
               Admin Panel

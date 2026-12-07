@@ -29,8 +29,12 @@ export const metadata: Metadata = {
     "Book skip-the-line tickets and expert-guided tours of the Colosseum, Vatican, Pantheon and more with Iconic Rome Tours. Instant mobile tickets.",
   metadataBase: new URL("https://iconicrometours.com"),
   icons: {
-    icon: "/icon.svg",
-    apple: "/icon.svg",
+    icon: [
+      { url: "/favicon.ico", sizes: "any" },
+      { url: "/icon-32.png", type: "image/png", sizes: "32x32" },
+      { url: "/icon-192.png", type: "image/png", sizes: "192x192" },
+    ],
+    apple: "/apple-icon.png",
   },
 }
 

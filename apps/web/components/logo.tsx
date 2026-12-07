@@ -3,8 +3,8 @@ import Image from "next/image"
 
 /**
  * Iconic Rome Tours logo.
- * tone="dark"  → navy/blue artwork for light backgrounds (navbar, auth pages).
- * tone="light" → original pale-blue/white artwork for dark backgrounds (footer).
+ * tone="dark"  → navy/gold artwork for light backgrounds (navbar, auth pages).
+ * tone="light" → white/gold artwork for dark backgrounds (footer).
  */
 export default function Logo({
   tone = "dark",
@@ -16,12 +16,14 @@ export default function Logo({
   return (
     <Link href="/" aria-label="Iconic Rome Tours home" className={`group inline-flex items-center ${className}`}>
       <Image
-        src={tone === "light" ? "/images/logo-iconic-rome-tours-light.png" : "/images/logo-iconic-rome-tours.png"}
+        src={tone === "light" ? "/images/logo-light.png" : "/images/logo.png"}
         alt="Iconic Rome Tours"
-        width={458}
-        height={237}
+        width={900}
+        height={340}
         priority
-        className="h-auto w-[104px] object-contain transition-transform duration-300 group-hover:scale-[1.02] sm:w-[118px]"
+        className={`h-auto object-contain transition-transform duration-300 group-hover:scale-[1.02] ${
+          tone === "light" ? "w-[200px] sm:w-[230px]" : "w-[150px] sm:w-[170px]"
+        }`}
       />
     </Link>
   )

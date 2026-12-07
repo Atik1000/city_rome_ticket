@@ -140,24 +140,24 @@ export function Sidebar({ isMobile = false, onClose, isCollapsed = false }: Side
             <div className="min-w-0">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src="/images/logo-iconic-rome-tours-light.png"
+                src="/images/logo-light.png"
                 alt="Iconic Rome Tours"
-                width={458}
-                height={237}
-                className="h-auto w-[120px] object-contain"
+                width={900}
+                height={340}
+                className="h-auto w-[190px] object-contain"
               />
               <p className="mt-1 text-[10px] uppercase tracking-[0.22em] text-white font-semibold">
                 Admin Panel
               </p>
             </div>
           ) : (
-            // Collapsed rail: the full wordmark is too wide, so show just the hexagon mark.
+            // Collapsed rail: the full wordmark is too wide, so show just the Colosseum mark.
             // eslint-disable-next-line @next/next/no-img-element
             <img
-              src="/images/logo-iconic-rome-tours-mark-light.png"
+              src="/images/logo-mark.png"
               alt="Iconic Rome Tours"
-              width={245}
-              height={245}
+              width={512}
+              height={512}
               className="w-12 h-12 flex-shrink-0 object-contain"
             />
           )}
