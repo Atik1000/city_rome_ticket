@@ -12,7 +12,8 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import { Eye, Plus, AlertCircle, Search, RotateCcw, ArrowRightLeft } from 'lucide-react'
+import { Eye, Plus, AlertCircle, Search, RotateCcw, ArrowRightLeft, Trash2 } from 'lucide-react'
+import { ConfirmDeleteDialog } from '@/components/dashboard/confirm-delete-dialog'
 import { useReducedMotion } from 'framer-motion'
 import { MotionTableRow, staggerIn } from '@/components/motion'
 import { StatusModal } from '@/components/dashboard/status-modal'
@@ -22,14 +23,15 @@ import { PageLoader } from '@/components/dashboard/page-loader'
 import { StatusBadge } from '@/components/dashboard/status-badge'
 import { EmptyState } from '@/components/dashboard/empty-state'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { getBookings, Booking } from '@/app/lib/api'
+import { getBookings, deleteBooking, Booking } from '@/app/lib/api'
 import { useAuth } from '@/app/contexts/auth-context'
 import { Input } from '@/components/ui/input'
 
 const ITEMS_PER_PAGE = 20
 
 export default function BookingsPage() {
-  const { token } = useAuth()
+  const { token, can } = useAuth()
+  const [deleteId, setDeleteId] = useState<number | null>(null)
   const reduceMotion = useReducedMotion()
   const [bookings, setBookings] = useState<Booking[]>([])
   const [loading, setLoading] = useState(true)
@@ -128,7 +130,7 @@ export default function BookingsPage() {
         eyebrow="Reservations"
         title="Bookings"
         description="Manage tour bookings and reservations"
-        actions={
+        actions={can('bookings', 'write') &&
           <Button
             onClick={() => setCreateModalOpen(true)}
             className="cursor-pointer bg-primary text-primary-foreground hover:bg-primary/90 flex items-center gap-2 whitespace-nowrap text-sm sm:text-base px-4 py-2 h-10 sm:h-11 rounded-lg shadow-lg shadow-primary/15"
@@ -267,7 +269,7 @@ export default function BookingsPage() {
                           </TooltipTrigger>
                           <TooltipContent>View booking</TooltipContent>
                         </Tooltip>
-                        <Tooltip>
+                        {can('bookings', 'write') && <Tooltip>
                           <TooltipTrigger asChild>
                             <Button
                               variant="outline"
@@ -283,7 +285,23 @@ export default function BookingsPage() {
                             </Button>
                           </TooltipTrigger>
                           <TooltipContent>Update status</TooltipContent>
-                        </Tooltip>
+                        </Tooltip>}
+                        {can('bookings', 'delete') && (
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <Button
+                                variant="outline"
+                                size="icon-sm"
+                                className="border-border text-destructive hover:text-destructive hover:bg-destructive/10 bg-transparent rounded-lg cursor-pointer"
+                                aria-label={`Delete booking #${booking.id}`}
+                                onClick={() => setDeleteId(booking.id)}
+                              >
+                                <Trash2 size={15} />
+                              </Button>
+                            </TooltipTrigger>
+                            <TooltipContent>Delete booking</TooltipContent>
+                          </Tooltip>
+                        )}
                       </div>
                     </TableCell>
                   </MotionTableRow>
@@ -337,6 +355,19 @@ export default function BookingsPage() {
           </div>
         </div>
       )}
+
+      <ConfirmDeleteDialog
+        open={deleteId !== null}
+        onOpenChange={(open) => { if (!open) setDeleteId(null) }}
+        title={`Delete booking #${deleteId ?? ''}?`}
+        description="This permanently removes the booking and its history. Any tickets it holds go back on sale. This cannot be undone."
+        confirmLabel="Delete Booking"
+        onConfirm={async () => {
+          await deleteBooking(token!, deleteId!)
+          await fetchBookings(currentPage, search, activeDateFrom, activeDateTo)
+        }}
+        errorFallback="Failed to delete this booking."
+      />
 
       {/* Create Booking Modal */}
       <BookingFormModal

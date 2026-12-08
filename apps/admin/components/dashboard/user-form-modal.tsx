@@ -6,13 +6,17 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
 import { ModalHeader, AlertModalHeader } from '@/components/dashboard/modal-header'
+import { Checkbox } from '@/components/ui/checkbox'
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
+  SCOPE_TOPICS,
+  SCOPE_ACTIONS,
+  SCOPE_TOPIC_LABELS,
+  defaultScopes,
+  normalizeScopes,
+  type Scopes,
+  type ScopeTopic,
+  type ScopeAction,
+} from '@iconic/db/permissions'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -36,8 +40,9 @@ const emptyForm = {
   email: '',
   phone: '',
   password: '',
-  role: '',
 }
+
+const ACTION_LABELS: Record<ScopeAction, string> = { read: 'Read', write: 'Write', delete: 'Delete' }
 
 export function UserFormModal({ isOpen, onClose, onSaved, user }: UserFormModalProps) {
   const { token } = useAuth()
@@ -46,6 +51,19 @@ export function UserFormModal({ isOpen, onClose, onSaved, user }: UserFormModalP
   const [saving, setSaving] = useState(false)
   const [initialData, setInitialData] = useState<AuthUser | null>(null)
   const [formData, setFormData] = useState(emptyForm)
+  // New admins start with Read + Write on every topic.
+  const [scopes, setScopes] = useState<Scopes>(defaultScopes)
+  const fullAccess = !!initialData?.full_access
+
+  const toggleScope = (topic: ScopeTopic, action: ScopeAction, checked: boolean) => {
+    setScopes((prev) => {
+      let next = checked ? [...prev[topic], action] : prev[topic].filter((a) => a !== action)
+      // Write and Delete are useless without being able to see the list.
+      if (checked && action !== 'read' && !next.includes('read')) next.push('read')
+      if (!checked && action === 'read') next = []
+      return { ...prev, [topic]: SCOPE_ACTIONS.filter((a) => next.includes(a)) }
+    })
+  }
 
   const [alertConfig, setAlertConfig] = useState<{
     isOpen: boolean
@@ -73,8 +91,8 @@ export function UserFormModal({ isOpen, onClose, onSaved, user }: UserFormModalP
             email: detail.email,
             phone: detail.phone || '',
             password: '', // Password usually shouldn't be populated for security
-            role: detail.role,
           })
+          setScopes(normalizeScopes(detail.scopes))
         } catch (error) {
           console.error('Error fetching user detail:', error)
         } finally {
@@ -85,6 +103,7 @@ export function UserFormModal({ isOpen, onClose, onSaved, user }: UserFormModalP
     } else {
       setInitialData(null)
       setFormData(emptyForm)
+      setScopes(defaultScopes())
     }
   }, [isOpen, user, token])
 
@@ -132,7 +151,9 @@ export function UserFormModal({ isOpen, onClose, onSaved, user }: UserFormModalP
         if (formData.email !== initialData.email) patchData.email = formData.email
         if (formData.phone !== (initialData.phone || '')) patchData.phone = formData.phone
         if (formData.password) patchData.password = formData.password
-        if (formData.role !== initialData.role) patchData.role = formData.role
+        if (!fullAccess && JSON.stringify(scopes) !== JSON.stringify(normalizeScopes(initialData.scopes))) {
+          patchData.scopes = scopes
+        }
 
         if (Object.keys(patchData).length === 0) {
           setSaving(false)
@@ -144,15 +165,15 @@ export function UserFormModal({ isOpen, onClose, onSaved, user }: UserFormModalP
         setAlertConfig({
           isOpen: true,
           title: 'Success',
-          description: 'User has been updated successfully.',
+          description: 'Admin has been updated successfully.',
           type: 'success',
         })
       } else {
-        await createAuthUser(token, formData as any)
+        await createAuthUser(token, { ...formData, role: 'admin', scopes })
         setAlertConfig({
           isOpen: true,
           title: 'Success',
-          description: 'User has been created successfully.',
+          description: 'Admin has been created successfully.',
           type: 'success',
         })
       }
@@ -183,14 +204,14 @@ export function UserFormModal({ isOpen, onClose, onSaved, user }: UserFormModalP
   return (
     <>
       <Dialog open={isOpen} onOpenChange={onClose}>
-        <DialogContent className="max-w-md max-h-[85vh] overflow-y-auto">
+        <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto">
           <ModalHeader
             icon={UserRound}
-            title={isEdit ? 'Update User' : 'Add New User'}
+            title={isEdit ? 'Update Admin' : 'Add New Admin'}
             description={
               isEdit
-                ? 'Edit this team member’s details and role'
-                : 'Give a team member access to the admin panel'
+                ? 'Edit this admin’s details and scopes'
+                : 'Give a team member access to the admin panel and choose what they can do'
             }
           />
 
@@ -268,19 +289,54 @@ export function UserFormModal({ isOpen, onClose, onSaved, user }: UserFormModalP
 
               <div className="space-y-2">
                 <Label htmlFor="role">Role</Label>
-                <Select
-                  value={formData.role}
-                  onValueChange={(value) => setFormData(prev => ({ ...prev, role: value }))}
-                >
-                  <SelectTrigger id="role" className="w-full">
-                    <SelectValue placeholder="Select a role" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="admin">Admin</SelectItem>
-                    <SelectItem value="moderator">Moderator</SelectItem>
-                  </SelectContent>
-                </Select>
+                <Input id="role" value="Admin" readOnly disabled aria-describedby="role-help" />
+                <p id="role-help" className="text-xs text-muted-foreground">
+                  Every team member is an Admin. What they can do is set by the scopes below.
+                </p>
               </div>
+
+              <fieldset className="space-y-2">
+                <legend className="text-sm font-medium text-foreground">Scopes</legend>
+                {fullAccess ? (
+                  <p className="rounded-lg border border-border bg-secondary/40 px-3 py-2.5 text-sm text-muted-foreground">
+                    This is an owner account with full access to everything, including user management.
+                  </p>
+                ) : (
+                  <div className="overflow-hidden rounded-lg border border-border">
+                    <table className="w-full text-sm">
+                      <thead>
+                        <tr className="bg-secondary/50 text-left">
+                          <th scope="col" className="px-3 py-2 font-medium text-muted-foreground">Topic</th>
+                          {SCOPE_ACTIONS.map((action) => (
+                            <th key={action} scope="col" className="px-3 py-2 text-center font-medium text-muted-foreground">
+                              {ACTION_LABELS[action]}
+                            </th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {SCOPE_TOPICS.map((topic) => (
+                          <tr key={topic} className="border-t border-border/70">
+                            <th scope="row" className="px-3 py-2.5 text-left font-medium text-foreground">
+                              {SCOPE_TOPIC_LABELS[topic]}
+                            </th>
+                            {SCOPE_ACTIONS.map((action) => (
+                              <td key={action} className="px-3 py-2.5 text-center">
+                                <Checkbox
+                                  checked={scopes[topic].includes(action)}
+                                  onCheckedChange={(v) => toggleScope(topic, action, v === true)}
+                                  aria-label={`${SCOPE_TOPIC_LABELS[topic]}: ${ACTION_LABELS[action]}`}
+                                  className="cursor-pointer"
+                                />
+                              </td>
+                            ))}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </fieldset>
 
               <div className="flex gap-2 border-t border-border/70 pt-5 mt-6">
                 <Button
@@ -303,7 +359,7 @@ export function UserFormModal({ isOpen, onClose, onSaved, user }: UserFormModalP
                       {isEdit ? 'Updating...' : 'Creating...'}
                     </>
                   ) : (
-                    isEdit ? 'Update User' : 'Add User'
+                    isEdit ? 'Update Admin' : 'Add Admin'
                   )}
                 </Button>
               </div>

@@ -182,6 +182,8 @@ export interface TourTimeSlot {
     available_youth: number;
     available_student_eu: number;
     is_active: boolean;
+    /** Still listed, but no longer bookable. */
+    sold_out?: boolean;
     created_at: string;
     tour_date: number;
 }
@@ -551,4 +553,28 @@ export async function sendContactMessage(payload: ContactMessage): Promise<any> 
     }
 
     return response.json();
+}
+
+/** Cancel one tour of the signed-in customer's booking. A reason is mandatory. */
+export async function cancelBookingItem(bookingId: number, itemId: number, reason: string): Promise<any> {
+    const token = typeof document !== 'undefined' ? document.cookie.split(';').find((item) => item.trim().startsWith('access_token='))?.split('=')[1] : null;
+    if (!token) throw new Error("Please sign in again to cancel this booking.");
+
+    const response = await fetch(`${API_BASE_URL}/tour/booking/${bookingId}/cancel`, {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${token}`
+        },
+        body: JSON.stringify({ item_id: itemId, reason }),
+    });
+
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+        const first = (v: unknown) => (Array.isArray(v) && typeof v[0] === "string" ? v[0] : undefined);
+        throw new Error(
+            first(data.non_field_errors) || first(data.reason) || first(data.item_id) || data.detail || "Failed to cancel this tour."
+        );
+    }
+    return data;
 }

@@ -2,6 +2,8 @@ const API_BASE_URL =
     process.env.NEXT_PUBLIC_API_BASE_URL ||
     (typeof window === "undefined" ? "http://127.0.0.1:8000/api/v1" : "/api/v1");
 
+import type { Scopes } from "@iconic/db/permissions";
+
 export interface LoginResponse {
     refresh: string;
     access: string;
@@ -30,9 +32,12 @@ export interface TourImage {
 export interface TourDate {
     id: number;
     date: string;
+    /** false = paused: hidden from customers, takes no bookings. */
     is_active: boolean;
     created_at: string;
     tour_plan: number;
+    /** Number of time slots on this date (admin date list only). */
+    time_count?: number;
 }
 
 export interface TourDateResponse {
@@ -58,7 +63,10 @@ export interface TourTime {
     available_infants: number;
     available_youth: number;
     available_student_eu: number;
+    /** false = paused: hidden from customers. */
     is_active: boolean;
+    /** Still listed on the website, but not bookable. */
+    sold_out: boolean;
     created_at: string;
 }
 
@@ -156,14 +164,31 @@ export interface BookingItem {
     num_youth: number;
     num_student_eu: number;
     item_price: string;
+    /** "active" | "cancelled" (cancelled by the customer from their booking history). */
+    status?: string;
+    cancelled_reason?: string | null;
+    cancelled_at?: string | null;
     created_at: string;
     booking: number;
     tour_plan: number | TourPlan;
     time_slot: number | TourTime;
 }
 
+/** One entry of the status history: who changed the status, and when. */
+export interface StatusLog {
+    id: number;
+    from_status: string | null;
+    to_status: string;
+    reason: string | null;
+    actor_type: 'admin' | 'customer';
+    actor_name: string;
+    created_at: string;
+}
+
 export interface Booking {
     id: number;
+    /** Only on the single-booking detail response. */
+    status_logs?: StatusLog[];
     items: BookingItem[];
     user_type: string;
     total_price: string;
@@ -198,6 +223,9 @@ export interface ContactRequest {
     message: string;
     status: string;
     cancelled_reason: string | null;
+    created_at?: string;
+    /** Only on the single-request detail response. */
+    status_logs?: StatusLog[];
 }
 
 export interface ContactRequestResponse {
@@ -215,6 +243,10 @@ export interface AuthUser {
     phone: string | null;
     password?: string;
     role: string;
+    /** What this admin may do per topic. */
+    scopes?: Scopes;
+    /** Owner account: every scope, plus user management and company settings. */
+    full_access?: boolean;
 }
 
 export interface AuthUserResponse {
@@ -1143,3 +1175,72 @@ export const updateCompanyInfo = async (token: string, data: CompanyInfo): Promi
     if (!response.ok) throw responseData;
     return responseData as CompanyInfo;
 };
+
+/** Shared by the calls below: JSON request with the admin token, throws the error body. */
+async function request<T>(token: string, path: string, method: string, body?: unknown): Promise<T> {
+    const response = await fetch(`${API_BASE_URL}${path}`, {
+        method,
+        headers: {
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${token}`
+        },
+        ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+    });
+    if (response.status === 204) return undefined as T;
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw data;
+    return data as T;
+}
+
+/** First readable message out of an API error body ({detail} or {field: [msg]}). */
+export function apiErrorMessage(err: unknown, fallback: string): string {
+    if (err && typeof err === "object") {
+        const e = err as Record<string, unknown>;
+        if (typeof e.detail === "string") return e.detail;
+        for (const value of Object.values(e)) {
+            if (Array.isArray(value) && typeof value[0] === "string") return value[0];
+        }
+    }
+    return fallback;
+}
+
+export const deleteBooking = (token: string, id: number | string) =>
+    request<void>(token, `/tour/booking/${id}`, "DELETE");
+
+/** A contact request with its status history. */
+export const getContactRequest = (token: string, id: number | string) =>
+    request<ContactRequest>(token, `/tour/contacts/${id}`, "GET");
+
+export const deleteContactRequest = (token: string, id: number | string) =>
+    request<void>(token, `/tour/contacts/${id}`, "DELETE");
+
+/** Pause (is_active: false) or resume a tour date. */
+export const updateTourDate = (token: string, tourId: number | string, dateId: number | string, data: { is_active: boolean }) =>
+    request<TourDate>(token, `/tour/plan/date/${tourId}/${dateId}`, "PATCH", data);
+
+export interface BulkDatesPayload {
+    date_from: string;
+    date_to: string;
+    /** 0 = Sunday … 6 = Saturday. Omit for every day in the range. */
+    weekdays?: number[];
+    /** Start times, "HH:MM". */
+    times: string[];
+    available_adults: number;
+    available_children: number;
+    available_infants: number;
+    available_youth: number;
+    /** Reset the inventory of time slots that already exist. */
+    overwrite?: boolean;
+}
+
+export interface BulkDatesResult {
+    dates_total: number;
+    dates_created: number;
+    times_created: number;
+    times_updated: number;
+    times_skipped: number;
+}
+
+/** Create a range of dates, the same start times on each, and their ticket inventory. */
+export const bulkCreateTourDates = (token: string, tourId: number | string, data: BulkDatesPayload) =>
+    request<BulkDatesResult>(token, `/tour/plan/date/${tourId}/bulk`, "POST", data);

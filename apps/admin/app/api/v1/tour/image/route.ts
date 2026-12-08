@@ -3,11 +3,11 @@ import path from "path";
 import fs from "fs";
 import crypto from "crypto";
 import { prisma, uploadsDir } from "@iconic/db";
-import { admin, unauthorized, badRequest } from "../../_lib/helpers";
+import { guard, badRequest } from "../../_lib/helpers";
 
 export async function POST(req: Request) {
-  const user = await admin(req);
-  if (!user) return unauthorized();
+  const { user, deny } = await guard(req, "tours", { readAlso: "bookings" });
+  if (!user) return deny;
 
   const form = await req.formData().catch(() => null);
   const file = form?.get("file");

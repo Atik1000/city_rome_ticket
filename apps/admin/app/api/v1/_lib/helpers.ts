@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireAdmin } from "@iconic/db/auth";
 import type { User, Prisma } from "@iconic/db";
+import { can, hasFullAccess, type ScopeTopic, type ScopeAction } from "@iconic/db/permissions";
 
 export function unauthorized() {
   return NextResponse.json(
@@ -17,9 +18,46 @@ export function badRequest(body: Record<string, unknown>) {
   return NextResponse.json(body, { status: 400 });
 }
 
-/** Returns the admin/moderator user, or null (caller returns unauthorized()). */
-export async function admin(req: Request): Promise<User | null> {
-  return requireAdmin(req);
+export function forbidden(detail = "You do not have permission to perform this action.") {
+  return NextResponse.json({ detail }, { status: 403 });
+}
+
+type Guard = { user: User; deny: null } | { user: null; deny: NextResponse };
+
+const METHOD_ACTION: Record<string, ScopeAction> = {
+  GET: "read",
+  HEAD: "read",
+  POST: "write",
+  PUT: "write",
+  PATCH: "write",
+  DELETE: "delete",
+};
+
+/**
+ * Authenticates the admin and checks their scopes. The action comes from the
+ * HTTP method (GET = read, POST/PATCH/PUT = write, DELETE = delete).
+ *   guard(req)            any signed-in admin
+ *   guard(req, "owner")   full-access accounts only (users, company settings)
+ *   guard(req, "tours")   needs the matching Tours scope
+ * `readAlso` lets admins of another topic read this one (e.g. booking admins
+ * need the tour list and its dates to create a booking).
+ */
+export async function guard(
+  req: Request,
+  topic?: ScopeTopic | "owner",
+  opts: { readAlso?: ScopeTopic } = {}
+): Promise<Guard> {
+  const user = await requireAdmin(req);
+  if (!user) return { user: null, deny: unauthorized() };
+  if (!topic) return { user, deny: null };
+  if (topic === "owner") {
+    return hasFullAccess(user) ? { user, deny: null } : { user: null, deny: forbidden() };
+  }
+  const action = METHOD_ACTION[req.method] ?? "write";
+  const allowed =
+    can(user, topic, action) ||
+    (action === "read" && !!opts.readAlso && can(user, opts.readAlso, "read"));
+  return allowed ? { user, deny: null } : { user: null, deny: forbidden() };
 }
 
 export function pageParam(req: Request): number {
@@ -170,9 +208,7 @@ export function tourPayloadErrors(p: Record<string, unknown>, creating: boolean)
     if ((creating || has(k)) && !text(k)) errors[k] = [`${label} is required.`];
   };
   need("title", "Title");
-  need("contact_name", "Contact person name");
-  need("contact_whatsapp", "Contact person WhatsApp");
-  need("contact_email", "Contact person email");
+  // The contact person is optional; what is given must still be valid.
   if (text("contact_email") && !EMAIL_RE.test(text("contact_email"))) {
     errors.contact_email = ["Enter a valid email address."];
   }

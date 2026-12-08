@@ -15,6 +15,9 @@ model User {
   phone        String?
   passwordHash String
   role         String    @default("customer") // admin | moderator | customer
+  // Admin permissions as JSON {"tours":["read","write"],...}. Null = full access
+  // (owner accounts); only owners manage users and company settings.
+  scopes       String?
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
   bookings     Booking[]
@@ -123,7 +126,10 @@ model TimeSlot {
   availableInfants   Int      @default(5)
   availableYouth     Int      @default(10)
   availableStudentEu Int      @default(10)
+  // isActive=false pauses the slot (hidden from customers); soldOut keeps it
+  // visible but unbookable.
   isActive           Boolean  @default(true)
+  soldOut            Boolean  @default(false)
   createdAt          DateTime @default(now())
   tourDateId         Int
   tourDate           TourDate @relation(fields: [tourDateId], references: [id], onDelete: Cascade)
@@ -159,7 +165,7 @@ model Booking {
   userType        String   @default("guest") // guest | registered | admin
   totalPrice      Float    @default(0)
   travelerDetails String   @default("[]") // JSON [{name, email}]
-  status          String   @default("processing") // processing | confirmed | cancelled
+  status          String   @default("processing") // processing | confirmed | completed | cancelled
   cancelledReason String?
   bookedByAdmin   Boolean  @default(false)
   fullName        String?
@@ -182,6 +188,10 @@ model BookingItem {
   numYouth     Int      @default(0)
   numStudentEu Int      @default(0)
   itemPrice    Float    @default(0)
+  // active | cancelled. A cancelled item holds no seats and is left out of the total.
+  status          String    @default("active")
+  cancelledReason String?
+  cancelledAt     DateTime?
   createdAt    DateTime @default(now())
   bookingId    Int
   booking      Booking  @relation(fields: [bookingId], references: [id], onDelete: Cascade)
@@ -199,7 +209,7 @@ model ContactRequest {
   phone           String   @default("")
   subject         String   @default("")
   message         String
-  status          String   @default("pending") // pending | resolved | cancelled
+  status          String   @default("pending") // pending | open | in_review | completed | cancelled
   cancelledReason String?
   createdAt       DateTime @default(now())
 }
@@ -232,4 +242,20 @@ model Setting {
   key       String   @id
   value     String   @default("")
   updatedAt DateTime @updatedAt
+}
+
+// Who changed the status of a booking or contact request, and when.
+model StatusLog {
+  id          Int      @id @default(autoincrement())
+  entityType  String // booking | contact
+  entityId    Int
+  fromStatus  String?
+  toStatus    String
+  reason      String?
+  actorType   String   @default("admin") // admin | customer
+  actorId     Int?
+  actorName   String   @default("")
+  createdAt   DateTime @default(now())
+
+  @@index([entityType, entityId])
 }

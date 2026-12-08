@@ -1,13 +1,13 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@iconic/db";
 import { serializeContact, paginated } from "@iconic/db/serialize";
-import { admin, unauthorized, pageParam } from "../../_lib/helpers";
+import { guard, pageParam } from "../../_lib/helpers";
 
 const PAGE_SIZE = 100;
 
 export async function GET(req: Request) {
-  const user = await admin(req);
-  if (!user) return unauthorized();
+  const { user, deny } = await guard(req, "contacts");
+  if (!user) return deny;
 
   const url = new URL(req.url);
   const page = pageParam(req);

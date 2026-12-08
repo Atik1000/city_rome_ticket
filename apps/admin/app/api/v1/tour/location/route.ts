@@ -1,13 +1,13 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@iconic/db";
 import { serializeLocation, paginated } from "@iconic/db/serialize";
-import { admin, unauthorized, badRequest, pageParam } from "../../_lib/helpers";
+import { guard, badRequest, pageParam } from "../../_lib/helpers";
 
 const PAGE_SIZE = 100;
 
 export async function GET(req: Request) {
-  const user = await admin(req);
-  if (!user) return unauthorized();
+  const { user, deny } = await guard(req, "tours", { readAlso: "bookings" });
+  if (!user) return deny;
 
   const page = pageParam(req);
   const [count, locations] = await Promise.all([
@@ -24,8 +24,8 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
-  const user = await admin(req);
-  if (!user) return unauthorized();
+  const { user, deny } = await guard(req, "tours", { readAlso: "bookings" });
+  if (!user) return deny;
 
   const payload = (await req.json().catch(() => null)) as {
     name?: string;

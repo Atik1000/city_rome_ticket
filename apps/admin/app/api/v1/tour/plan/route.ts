@@ -1,9 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@iconic/db";
 import { serializeTour, paginated } from "@iconic/db/serialize";
-import {
-  admin,
-  unauthorized,
+import { guard,
   badRequest,
   pageParam,
   searchParam,
@@ -15,8 +13,8 @@ import {
 const PAGE_SIZE = 100;
 
 export async function GET(req: Request) {
-  const user = await admin(req);
-  if (!user) return unauthorized();
+  const { user, deny } = await guard(req, "tours", { readAlso: "bookings" });
+  if (!user) return deny;
 
   const page = pageParam(req);
   const search = searchParam(req);
@@ -37,8 +35,8 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
-  const user = await admin(req);
-  if (!user) return unauthorized();
+  const { user, deny } = await guard(req, "tours", { readAlso: "bookings" });
+  if (!user) return deny;
 
   const payload = (await req.json().catch(() => null)) as Record<string, unknown> | null;
   if (!payload) return badRequest({ detail: "Invalid request body." });

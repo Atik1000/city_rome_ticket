@@ -1,5 +1,6 @@
 'use client'
 
+import { useAuth } from '@/app/contexts/auth-context'
 import React, { useState, useEffect, useCallback } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
@@ -34,6 +35,9 @@ import { getCookie } from '@/app/lib/cookies'
 const ITEMS_PER_PAGE = 10
 
 export default function BlogsPage() {
+  const { can } = useAuth()
+  const canWrite = can('blogs', 'write')
+  const canDelete = can('blogs', 'delete')
   const reduceMotion = useReducedMotion()
   const [blogs, setBlogs] = useState<Blog[]>([])
   const [isLoading, setIsLoading] = useState(true)
@@ -172,13 +176,13 @@ export default function BlogsPage() {
         title="Blogs"
         description="Write and publish articles for the travel journal"
         actions={
-          <Button
+          canWrite && (<Button
             onClick={handleOpenCreate}
             className="bg-primary text-primary-foreground hover:bg-primary/90 flex items-center gap-2 whitespace-nowrap text-sm sm:text-base px-4 py-2 h-10 sm:h-11 rounded-lg cursor-pointer transition-all active:scale-95 shadow-lg shadow-primary/15"
           >
             <Plus size={20} />
             Create Post
-          </Button>
+          </Button>)
         }
       />
 
@@ -277,7 +281,7 @@ export default function BlogsPage() {
                       <TableCell className="text-muted-foreground text-xs sm:text-sm whitespace-nowrap">{formatDate(blog.updated_at)}</TableCell>
                       <TableCell className="pr-5">
                         <div className="flex justify-end gap-1.5">
-                          <Tooltip>
+                          {canWrite && (<Tooltip>
                             <TooltipTrigger asChild>
                               <Button
                                 variant="outline"
@@ -291,8 +295,8 @@ export default function BlogsPage() {
                               </Button>
                             </TooltipTrigger>
                             <TooltipContent>Edit post</TooltipContent>
-                          </Tooltip>
-                          <Tooltip>
+                          </Tooltip>)}
+                          {canDelete && (<Tooltip>
                             <TooltipTrigger asChild>
                               <Button
                                 variant="outline"
@@ -309,7 +313,7 @@ export default function BlogsPage() {
                               </Button>
                             </TooltipTrigger>
                             <TooltipContent>Delete post</TooltipContent>
-                          </Tooltip>
+                          </Tooltip>)}
                         </div>
                       </TableCell>
                     </MotionTableRow>

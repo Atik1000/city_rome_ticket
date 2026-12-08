@@ -1,5 +1,6 @@
 'use client'
 
+import { useAuth } from '@/app/contexts/auth-context'
 import { useState, useMemo, useEffect, useCallback } from 'react'
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
@@ -19,6 +20,9 @@ import { getCookie } from '@/app/lib/cookies'
 const ITEMS_PER_PAGE = 6
 
 export default function ToursPage() {
+  const { can } = useAuth()
+  const canWrite = can('tours', 'write')
+  const canDelete = can('tours', 'delete')
   const reduceMotion = useReducedMotion()
   const [searchTerm, setSearchTerm] = useState('')
   const [currentPage, setCurrentPage] = useState(1)
@@ -83,13 +87,13 @@ export default function ToursPage() {
         title="Tours"
         description="Manage and organize all your tour offerings"
         actions={
-          <Button
+          canWrite && (<Button
             onClick={() => setIsCreateModalOpen(true)}
             className="cursor-pointer bg-primary text-primary-foreground hover:bg-primary/90 flex items-center gap-2 whitespace-nowrap text-sm sm:text-base px-4 py-2 h-10 sm:h-11 rounded-lg shadow-lg shadow-primary/15"
           >
             <Plus size={20} />
             Add New Tour
-          </Button>
+          </Button>)
         }
       />
 
@@ -228,13 +232,13 @@ export default function ToursPage() {
                   Clear Search
                 </Button>
               ) : (
-                <Button
+                canWrite && (<Button
                   className="cursor-pointer bg-primary text-primary-foreground hover:bg-primary/90 text-sm h-10 px-6 rounded-lg"
                   onClick={() => setIsCreateModalOpen(true)}
                 >
                   <Plus size={18} />
                   Add New Tour
-                </Button>
+                </Button>)
               )
             }
           />

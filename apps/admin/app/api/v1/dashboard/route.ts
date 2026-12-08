@@ -1,15 +1,15 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@iconic/db";
-import { admin, unauthorized } from "../_lib/helpers";
+import { guard } from "../_lib/helpers";
 
 export async function GET(req: Request) {
-  const user = await admin(req);
-  if (!user) return unauthorized();
+  const { user, deny } = await guard(req);
+  if (!user) return deny;
 
   const [totalBookings, completedBookings, incomeAgg, totalContacts] =
     await Promise.all([
       prisma.booking.count(),
-      prisma.booking.count({ where: { status: "confirmed" } }),
+      prisma.booking.count({ where: { status: { in: ["confirmed", "completed"] } } }),
       prisma.booking.aggregate({
         _sum: { totalPrice: true },
         where: { status: { not: "cancelled" } },

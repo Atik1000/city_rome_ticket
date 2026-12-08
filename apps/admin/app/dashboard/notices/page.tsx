@@ -1,5 +1,6 @@
 'use client'
 
+import { useAuth } from '@/app/contexts/auth-context'
 import { useState, useEffect, useCallback } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
@@ -39,6 +40,9 @@ import { getNotices, getNoticeDetail, deleteNotice, updateNotice, Notice } from 
 import { getCookie } from '@/app/lib/cookies'
 
 export default function NoticesPage() {
+  const { can } = useAuth()
+  const canWrite = can('notices', 'write')
+  const canDelete = can('notices', 'delete')
   const reduceMotion = useReducedMotion()
   const [notices, setNotices] = useState<Notice[]>([])
   const [isLoading, setIsLoading] = useState(true)
@@ -231,13 +235,13 @@ export default function NoticesPage() {
         title="Notices"
         description="Manage important announcements and system notices"
         actions={
-          <Button
+          canWrite && (<Button
             onClick={() => setIsCreateModalOpen(true)}
             className="bg-primary text-primary-foreground hover:bg-primary/90 flex items-center gap-2 whitespace-nowrap text-sm sm:text-base px-4 py-2 h-10 sm:h-11 rounded-lg cursor-pointer transition-all active:scale-95 shadow-lg shadow-primary/15"
           >
             <Plus size={20} />
             Create Notice
-          </Button>
+          </Button>)
         }
       />
 
@@ -284,7 +288,7 @@ export default function NoticesPage() {
                       </TableCell>
                       <TableCell className="text-right py-4 pr-6">
                         <div className="flex items-center justify-end gap-2">
-                          <Button
+                          {canWrite && (<Button
                             size="sm"
                             disabled={isProcessing || notice.is_active}
                             onClick={(e) => {
@@ -297,8 +301,8 @@ export default function NoticesPage() {
                               }`}
                           >
                             {notice.is_active ? 'Active' : 'Activate'}
-                          </Button>
-                          <Button
+                          </Button>)}
+                          {canWrite && (<Button
                             size="sm"
                             disabled={isProcessing}
                             onClick={(e) => {
@@ -310,7 +314,7 @@ export default function NoticesPage() {
                           >
                             <Edit size={14} />
                             Edit
-                          </Button>
+                          </Button>)}
                         </div>
                       </TableCell>
                     </MotionTableRow>
@@ -369,15 +373,15 @@ export default function NoticesPage() {
               </div>
 
               <div className="p-6 border-t border-border/70 bg-secondary/30 flex gap-3 flex-col sm:flex-row">
-                <Button
+                {canWrite && (<Button
                   variant="outline"
                   onClick={() => handleOpenEdit(activeNotice)}
                   className="flex-1 border-border text-foreground hover:bg-primary/10 hover:text-primary bg-card text-sm h-11 rounded-lg font-semibold flex items-center gap-2 cursor-pointer transition-all active:scale-[0.98]"
                 >
                   <Edit size={18} />
                   Edit Notice
-                </Button>
-                <Button
+                </Button>)}
+                {canDelete && (<Button
                   variant="outline"
                   onClick={() => {
                     setNoticeToDelete(activeNotice)
@@ -387,7 +391,7 @@ export default function NoticesPage() {
                 >
                   <Trash2 size={18} />
                   Delete Notice
-                </Button>
+                </Button>)}
               </div>
             </Card>
           ) : (

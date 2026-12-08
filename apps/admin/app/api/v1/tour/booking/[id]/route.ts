@@ -1,9 +1,8 @@
 import { NextResponse } from "next/server";
 import { prisma, type Prisma } from "@iconic/db";
-import { serializeBooking } from "@iconic/db/serialize";
-import {
-  admin,
-  unauthorized,
+import { serializeBooking, serializeStatusLog } from "@iconic/db/serialize";
+import { logStatusChange, statusLogsFor, actorName } from "@iconic/db/status-log";
+import { guard,
   badRequest,
   notFound,
   bookingInclude,
@@ -32,7 +31,10 @@ const slotAdjust = (
 });
 
 async function adjustAllSlots(tx: Tx, bookingId: number, direction: 1 | -1) {
-  const items = await tx.bookingItem.findMany({ where: { bookingId } });
+  // Items the customer already cancelled gave their seats back at that point.
+  const items = await tx.bookingItem.findMany({
+    where: { bookingId, status: { not: "cancelled" } },
+  });
   for (const item of items) {
     await tx.timeSlot.update({
       where: { id: item.timeSlotId },
@@ -42,8 +44,8 @@ async function adjustAllSlots(tx: Tx, bookingId: number, direction: 1 | -1) {
 }
 
 export async function GET(req: Request, { params }: Ctx) {
-  const user = await admin(req);
-  if (!user) return unauthorized();
+  const { user, deny } = await guard(req, "bookings");
+  if (!user) return deny;
 
   const { id } = await params;
   const booking = await prisma.booking.findUnique({
@@ -51,7 +53,11 @@ export async function GET(req: Request, { params }: Ctx) {
     include: bookingInclude,
   });
   if (!booking) return notFound();
-  return NextResponse.json(serializeBooking(booking));
+  const logs = await statusLogsFor("booking", booking.id);
+  return NextResponse.json({
+    ...serializeBooking(booking),
+    status_logs: logs.map(serializeStatusLog),
+  });
 }
 
 interface ItemPatch {
@@ -64,13 +70,14 @@ interface ItemPatch {
   num_student_eu?: number;
 }
 
-const BOOKING_STATUSES = ["processing", "confirmed", "cancelled"] as const;
+const BOOKING_STATUSES = ["processing", "confirmed", "completed", "cancelled"] as const;
+const isActiveItem = (i: { status: string }) => i.status !== "cancelled";
 
 class BookingError extends Error {}
 
 export async function PATCH(req: Request, { params }: Ctx) {
-  const user = await admin(req);
-  if (!user) return unauthorized();
+  const { user, deny } = await guard(req, "bookings");
+  if (!user) return deny;
 
   const { id } = await params;
   const booking = await prisma.booking.findUnique({
@@ -89,9 +96,15 @@ export async function PATCH(req: Request, { params }: Ctx) {
     }
     data.status = payload.status;
   }
-  if ("cancelled_reason" in payload) {
-    data.cancelledReason =
-      typeof payload.cancelled_reason === "string" ? payload.cancelled_reason : null;
+  const statusChanged = typeof payload.status === "string" && payload.status !== booking.status;
+  const reason =
+    typeof payload.cancelled_reason === "string" ? payload.cancelled_reason.trim() : "";
+  if (statusChanged && payload.status === "cancelled" && !reason) {
+    return badRequest({ cancelled_reason: ["A cancellation reason is required."] });
+  }
+  if ("cancelled_reason" in payload || statusChanged) {
+    const stillCancelled = (payload.status ?? booking.status) === "cancelled";
+    data.cancelledReason = stillCancelled ? reason || booking.cancelledReason : null;
   }
   if (Array.isArray(payload.traveler_details)) {
     data.travelerDetails = JSON.stringify(payload.traveler_details);
@@ -121,7 +134,7 @@ export async function PATCH(req: Request, { params }: Ctx) {
       for (const itemId of deleteIds) {
         const item = booking.items.find((i) => i.id === itemId);
         if (!item) continue;
-        if (holdsSeats) await tx.timeSlot.update({ where: { id: item.timeSlotId }, data: slotAdjust(item, 1) });
+        if (holdsSeats && isActiveItem(item)) await tx.timeSlot.update({ where: { id: item.timeSlotId }, data: slotAdjust(item, 1) });
         await tx.bookingItem.delete({ where: { id: item.id } });
       }
 
@@ -129,7 +142,8 @@ export async function PATCH(req: Request, { params }: Ctx) {
       for (const patch of itemPatches) {
         if (!patch.id || deleteIds.has(Number(patch.id))) continue;
         const item = booking.items.find((i) => i.id === Number(patch.id));
-        if (!item) continue;
+        // Items the customer cancelled are history: they can no longer be edited.
+        if (!item || !isActiveItem(item)) continue;
 
         const n = (v: unknown, cur: number) => (v !== undefined ? Math.max(0, Number(v) || 0) : cur);
         const newCounts = {
@@ -182,11 +196,23 @@ export async function PATCH(req: Request, { params }: Ctx) {
         });
       }
 
-      const items = await tx.bookingItem.findMany({ where: { bookingId: booking.id } });
-      if (items.length === 0) {
+      const allItems = await tx.bookingItem.findMany({ where: { bookingId: booking.id } });
+      if (allItems.length === 0) {
         throw new BookingError("A booking needs at least one item. Cancel the booking instead.");
       }
-      if (itemPatches.length || deleteIds.size) {
+      let items = allItems.filter(isActiveItem);
+      if (!holdsSeats && items.length === 0 && becameActive) {
+        // Every item was cancelled (e.g. by the customer); reopening the
+        // booking brings all of them back.
+        await tx.bookingItem.updateMany({
+          where: { bookingId: booking.id },
+          data: { status: "active", cancelledReason: null, cancelledAt: null },
+        });
+        items = allItems;
+      } else if (holdsSeats && items.length === 0) {
+        throw new BookingError("A booking needs at least one item. Cancel the booking instead.");
+      }
+      if (itemPatches.length || deleteIds.size || becameActive) {
         data.totalPrice = items.reduce((sum, i) => sum + i.itemPrice, 0);
       }
 
@@ -198,6 +224,17 @@ export async function PATCH(req: Request, { params }: Ctx) {
             throw new BookingError("Not enough tickets left to reactivate this booking.");
           }
         }
+      }
+
+      if (statusChanged) {
+        await logStatusChange(tx, {
+          entityType: "booking",
+          entityId: booking.id,
+          fromStatus: booking.status,
+          toStatus: newStatus,
+          reason: newStatus === "cancelled" ? reason : null,
+          actor: { type: "admin", id: user.id, name: actorName(user) },
+        });
       }
 
       return tx.booking.update({
@@ -215,8 +252,8 @@ export async function PATCH(req: Request, { params }: Ctx) {
 }
 
 export async function DELETE(req: Request, { params }: Ctx) {
-  const user = await admin(req);
-  if (!user) return unauthorized();
+  const { user, deny } = await guard(req, "bookings");
+  if (!user) return deny;
 
   const { id } = await params;
   const booking = await prisma.booking.findUnique({ where: { id: Number(id) } });
@@ -227,6 +264,7 @@ export async function DELETE(req: Request, { params }: Ctx) {
     if (booking.status !== "cancelled") {
       await adjustAllSlots(tx, booking.id, 1);
     }
+    await tx.statusLog.deleteMany({ where: { entityType: "booking", entityId: booking.id } });
     await tx.booking.delete({ where: { id: booking.id } });
   });
 

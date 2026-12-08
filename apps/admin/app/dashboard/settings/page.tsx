@@ -34,21 +34,18 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { getAuthUsers, AuthUser, deleteAuthUser } from '@/app/lib/api'
 import { useAuth } from '@/app/contexts/auth-context'
 import { useRouter } from 'next/navigation'
+import { SCOPE_TOPICS, SCOPE_TOPIC_LABELS } from '@iconic/db/permissions'
 
 export default function SettingsPage() {
-  const { token, user } = useAuth()
+  const { token, user, isOwner } = useAuth()
   const router = useRouter()
   const [users, setUsers] = useState<AuthUser[]>([])
 
   useEffect(() => {
-    if (user && user.role === 'moderator') {
+    if (user && !isOwner) {
       router.push('/dashboard')
     }
-  }, [user, router])
-
-  if (user && user.role === 'moderator') {
-    return null
-  }
+  }, [user, isOwner, router])
   const [loading, setLoading] = useState(true)
   const [userModalOpen, setUserModalOpen] = useState(false)
   const [editingUser, setEditingUser] = useState<AuthUser | null>(null)
@@ -71,8 +68,13 @@ export default function SettingsPage() {
   }
 
   useEffect(() => {
-    fetchUsers()
-  }, [token])
+    if (isOwner) fetchUsers()
+  }, [token, isOwner])
+
+  // Only owner accounts manage users and company settings.
+  if (user && !isOwner) {
+    return null
+  }
 
   const handleAddUser = () => {
     setEditingUser(null)
@@ -121,7 +123,7 @@ export default function SettingsPage() {
             className="bg-primary text-primary-foreground hover:bg-primary/90 flex items-center gap-2 whitespace-nowrap text-sm sm:text-base px-4 py-2 h-10 sm:h-11 rounded-lg cursor-pointer shadow-lg shadow-primary/15"
           >
             <Plus size={20} />
-            Add User
+            Add Admin
           </Button>
         }
       />
@@ -133,7 +135,7 @@ export default function SettingsPage() {
       <Card className="border-border/80 overflow-hidden shadow-warm p-0 gap-0">
         <div className="p-4 sm:p-5 border-b border-border/70 bg-warm-wash flex items-center gap-2">
           <Users size={18} className="text-gold" aria-hidden="true" />
-          <h2 className="font-display font-semibold tracking-tight text-foreground text-base sm:text-lg">User Management</h2>
+          <h2 className="font-display font-semibold tracking-tight text-foreground text-base sm:text-lg">Admin Management</h2>
         </div>
 
         <div className="overflow-x-auto">
@@ -147,6 +149,7 @@ export default function SettingsPage() {
                   <TableHead>Email</TableHead>
                   <TableHead>Phone</TableHead>
                   <TableHead>Role</TableHead>
+                  <TableHead>Scopes</TableHead>
                   <TableHead className="pr-5 text-right">Actions</TableHead>
                 </TableRow>
               </TableHeader>
@@ -160,7 +163,22 @@ export default function SettingsPage() {
                       <TableCell className="text-muted-foreground text-xs sm:text-sm truncate">{user.email}</TableCell>
                       <TableCell className="text-muted-foreground text-xs sm:text-sm truncate">{user.phone || 'N/A'}</TableCell>
                       <TableCell>
-                        <StatusBadge status={user.role} label={user.role.replace(/_/g, ' ').toLowerCase()} />
+                        <StatusBadge status="admin" label="Admin" />
+                      </TableCell>
+                      <TableCell className="text-muted-foreground text-xs sm:text-sm">
+                        {user.full_access ? (
+                          <span className="font-medium text-foreground">Full access</span>
+                        ) : (
+                          <ul className="space-y-0.5">
+                            {SCOPE_TOPICS.filter((t) => user.scopes?.[t]?.length).map((t) => (
+                              <li key={t} className="whitespace-nowrap">
+                                <span className="font-medium text-foreground">{SCOPE_TOPIC_LABELS[t]}:</span>{' '}
+                                <span className="capitalize">{user.scopes![t].join(', ')}</span>
+                              </li>
+                            ))}
+                            {!SCOPE_TOPICS.some((t) => user.scopes?.[t]?.length) && <li>No access</li>}
+                          </ul>
+                        )}
                       </TableCell>
                       <TableCell className="pr-5">
                         <div className="flex justify-end gap-1.5">
@@ -198,7 +216,7 @@ export default function SettingsPage() {
                   ))
                 ) : (
                   <TableRow className="hover:bg-transparent">
-                    <TableCell colSpan={5} className="p-0">
+                    <TableCell colSpan={6} className="p-0">
                       <EmptyState
                         title="No users found"
                         description="Add a team member to give them access to the admin panel."

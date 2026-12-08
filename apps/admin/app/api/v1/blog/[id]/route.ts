@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@iconic/db";
 import { serializeBlog } from "@iconic/db/serialize";
-import { admin, unauthorized, badRequest, notFound } from "../../_lib/helpers";
+import { guard, badRequest, notFound } from "../../_lib/helpers";
 import { blogDataFromPayload, slugify } from "../../_lib/blog";
 
 type Ctx = { params: Promise<{ id: string }> };
@@ -13,8 +13,8 @@ async function findBlog(id: string) {
 }
 
 export async function GET(req: Request, { params }: Ctx) {
-  const user = await admin(req);
-  if (!user) return unauthorized();
+  const { user, deny } = await guard(req, "blogs");
+  if (!user) return deny;
 
   const blog = await findBlog((await params).id);
   if (!blog) return notFound();
@@ -22,8 +22,8 @@ export async function GET(req: Request, { params }: Ctx) {
 }
 
 export async function PATCH(req: Request, { params }: Ctx) {
-  const user = await admin(req);
-  if (!user) return unauthorized();
+  const { user, deny } = await guard(req, "blogs");
+  if (!user) return deny;
 
   const existing = await findBlog((await params).id);
   if (!existing) return notFound();
@@ -55,8 +55,8 @@ export async function PATCH(req: Request, { params }: Ctx) {
 }
 
 export async function DELETE(req: Request, { params }: Ctx) {
-  const user = await admin(req);
-  if (!user) return unauthorized();
+  const { user, deny } = await guard(req, "blogs");
+  if (!user) return deny;
 
   const existing = await findBlog((await params).id);
   if (!existing) return notFound();

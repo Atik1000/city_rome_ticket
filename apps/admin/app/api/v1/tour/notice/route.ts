@@ -1,13 +1,13 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@iconic/db";
 import { serializeNotice, paginated } from "@iconic/db/serialize";
-import { admin, unauthorized, badRequest } from "../../_lib/helpers";
+import { guard, badRequest } from "../../_lib/helpers";
 
 const PAGE_SIZE = 100;
 
 export async function GET(req: Request) {
-  const user = await admin(req);
-  if (!user) return unauthorized();
+  const { user, deny } = await guard(req, "notices");
+  if (!user) return deny;
 
   const [count, notices] = await Promise.all([
     prisma.notice.count(),
@@ -19,8 +19,8 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
-  const user = await admin(req);
-  if (!user) return unauthorized();
+  const { user, deny } = await guard(req, "notices");
+  if (!user) return deny;
 
   const payload = (await req.json().catch(() => null)) as {
     title?: string;

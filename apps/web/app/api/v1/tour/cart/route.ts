@@ -38,10 +38,13 @@ export async function POST(req: Request) {
 
   const [tour, slot] = await Promise.all([
     prisma.tour.findFirst({ where: { id: tourId, status: "published", isActive: true } }),
-    prisma.timeSlot.findFirst({ where: { id: timeSlotId, isActive: true } }),
+    // Paused and sold-out slots, and slots on a paused date, take no bookings.
+    prisma.timeSlot.findFirst({
+      where: { id: timeSlotId, isActive: true, soldOut: false, tourDate: { isActive: true } },
+    }),
   ]);
   if (!tour) return json({ tour_plan: ["Invalid tour."] }, 400);
-  if (!slot) return json({ time_slot: ["Invalid time slot."] }, 400);
+  if (!slot) return json({ time_slot: ["This time is no longer available."] }, 400);
   const tourDate = await prisma.tourDate.findUnique({ where: { id: slot.tourDateId } });
   if (!tourDate || tourDate.tourId !== tour.id) {
     return json({ time_slot: ["Time slot does not belong to this tour."] }, 400);

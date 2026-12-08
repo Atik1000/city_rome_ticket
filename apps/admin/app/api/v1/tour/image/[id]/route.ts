@@ -2,14 +2,14 @@ import { NextResponse } from "next/server";
 import path from "path";
 import fs from "fs";
 import { prisma, uploadsDir } from "@iconic/db";
-import { admin, unauthorized, notFound } from "../../../_lib/helpers";
+import { guard, notFound } from "../../../_lib/helpers";
 
 export async function DELETE(
   req: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const user = await admin(req);
-  if (!user) return unauthorized();
+  const { user, deny } = await guard(req, "tours", { readAlso: "bookings" });
+  if (!user) return deny;
 
   const { id } = await params;
   const image = await prisma.tourImage.findUnique({ where: { id: Number(id) } });

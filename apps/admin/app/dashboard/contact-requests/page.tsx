@@ -12,7 +12,8 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import { Eye, AlertCircle, Search, RotateCcw, ArrowRightLeft } from 'lucide-react'
+import { Eye, AlertCircle, Search, RotateCcw, ArrowRightLeft, Trash2 } from 'lucide-react'
+import { ConfirmDeleteDialog } from '@/components/dashboard/confirm-delete-dialog'
 import { useReducedMotion } from 'framer-motion'
 import { MotionTableRow, staggerIn } from '@/components/motion'
 import { StatusModal } from '@/components/dashboard/status-modal'
@@ -22,7 +23,7 @@ import { PageLoader } from '@/components/dashboard/page-loader'
 import { StatusBadge } from '@/components/dashboard/status-badge'
 import { EmptyState } from '@/components/dashboard/empty-state'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { getContactRequests, ContactRequest } from '@/app/lib/api'
+import { getContactRequests, deleteContactRequest, ContactRequest } from '@/app/lib/api'
 import { useAuth } from '@/app/contexts/auth-context'
 
 const ITEMS_PER_PAGE = 10
@@ -40,7 +41,8 @@ interface UIContactRequest {
 }
 
 export default function ContactRequestsPage() {
-  const { token } = useAuth()
+  const { token, can } = useAuth()
+  const [deleteId, setDeleteId] = useState<string | null>(null)
   const reduceMotion = useReducedMotion()
   const [requests, setRequests] = useState<UIContactRequest[]>([])
   const [loading, setLoading] = useState(true)
@@ -103,7 +105,7 @@ export default function ContactRequestsPage() {
   const selectedRequest = requests.find((r) => r.id === selectedRequestId)
 
   const handleStatusChange = () => {
-    fetchRequests()
+    fetchRequests(search)
   }
 
   if (loading && requests.length === 0) {
@@ -215,7 +217,7 @@ export default function ContactRequestsPage() {
                           </TooltipTrigger>
                           <TooltipContent>View request</TooltipContent>
                         </Tooltip>
-                        <Tooltip>
+                        {can('contacts', 'write') && <Tooltip>
                           <TooltipTrigger asChild>
                             <Button
                               variant="outline"
@@ -231,7 +233,23 @@ export default function ContactRequestsPage() {
                             </Button>
                           </TooltipTrigger>
                           <TooltipContent>Update status</TooltipContent>
-                        </Tooltip>
+                        </Tooltip>}
+                        {can('contacts', 'delete') && (
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <Button
+                                variant="outline"
+                                size="icon-sm"
+                                className="border-border text-destructive hover:text-destructive hover:bg-destructive/10 bg-transparent rounded-lg cursor-pointer"
+                                aria-label={`Delete request #${request.id}`}
+                                onClick={() => setDeleteId(request.id)}
+                              >
+                                <Trash2 size={15} />
+                              </Button>
+                            </TooltipTrigger>
+                            <TooltipContent>Delete request</TooltipContent>
+                          </Tooltip>
+                        )}
                       </div>
                     </TableCell>
                   </MotionTableRow>
@@ -281,6 +299,19 @@ export default function ContactRequestsPage() {
         </div>
       )}
 
+      <ConfirmDeleteDialog
+        open={deleteId !== null}
+        onOpenChange={(open) => { if (!open) setDeleteId(null) }}
+        title={`Delete contact request #${deleteId ?? ''}?`}
+        description="This permanently removes the request and its history. This cannot be undone."
+        confirmLabel="Delete Request"
+        onConfirm={async () => {
+          await deleteContactRequest(token!, deleteId!)
+          await fetchRequests(search)
+        }}
+        errorFallback="Failed to delete this contact request."
+      />
+
       {/* Details Modal */}
       {selectedRequest && (
         <ContactRequestModal
@@ -306,7 +337,7 @@ export default function ContactRequestsPage() {
           id={selectedRequest.id}
           token={token}
           type="contact"
-          statusOptions={["open", "in_review", "cancelled", "completed"]}
+          statusOptions={["pending", "open", "in_review", "completed", "cancelled"]}
         />
       )}
     </div>

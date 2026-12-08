@@ -3,15 +3,15 @@ import path from "path";
 import fs from "fs";
 import crypto from "crypto";
 import { uploadsDir } from "@iconic/db";
-import { admin, unauthorized, badRequest } from "../../_lib/helpers";
+import { guard, badRequest } from "../../_lib/helpers";
 
 const ALLOWED_EXT = [".png", ".jpg", ".jpeg", ".webp", ".gif"];
 const MAX_BYTES = 5 * 1024 * 1024;
 
 /** Blog cover upload: stores the file like tour images, without a TourImage row. */
 export async function POST(req: Request) {
-  const user = await admin(req);
-  if (!user) return unauthorized();
+  const { user, deny } = await guard(req, "blogs");
+  if (!user) return deny;
 
   const form = await req.formData().catch(() => null);
   const file = form?.get("file");

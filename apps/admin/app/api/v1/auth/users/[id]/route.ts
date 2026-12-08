@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { prisma } from "@iconic/db";
 import { hashPassword } from "@iconic/db/auth";
 import { serializeUser } from "@iconic/db/serialize";
-import { admin, unauthorized, badRequest, notFound } from "../../../_lib/helpers";
+import { normalizeScopes, hasFullAccess } from "@iconic/db/permissions";
+import { guard, badRequest, notFound } from "../../../_lib/helpers";
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -16,8 +17,8 @@ async function findUser(id: string) {
 }
 
 export async function GET(req: Request, { params }: Ctx) {
-  const user = await admin(req);
-  if (!user) return unauthorized();
+  const { user, deny } = await guard(req, "owner");
+  if (!user) return deny;
 
   const { id } = await params;
   const target = await findUser(id);
@@ -26,8 +27,8 @@ export async function GET(req: Request, { params }: Ctx) {
 }
 
 export async function PATCH(req: Request, { params }: Ctx) {
-  const user = await admin(req);
-  if (!user) return unauthorized();
+  const { user, deny } = await guard(req, "owner");
+  if (!user) return deny;
 
   const { id } = await params;
   const target = await findUser(id);
@@ -39,7 +40,7 @@ export async function PATCH(req: Request, { params }: Ctx) {
     email?: string;
     phone?: string | null;
     password?: string;
-    role?: string;
+    scopes?: unknown;
   } | null;
   if (!payload) return badRequest({ detail: "Invalid request body." });
 
@@ -47,8 +48,10 @@ export async function PATCH(req: Request, { params }: Ctx) {
   if (typeof payload.first_name === "string") data.firstName = payload.first_name;
   if (typeof payload.last_name === "string") data.lastName = payload.last_name;
   if ("phone" in payload) data.phone = payload.phone || null;
-  if (typeof payload.role === "string" && payload.role) {
-    data.role = payload.role.toLowerCase();
+  // Scopes apply to scoped admins only; full-access (owner) accounts keep everything.
+  if (payload.scopes && !hasFullAccess(target)) {
+    data.role = "admin";
+    data.scopes = JSON.stringify(normalizeScopes(payload.scopes));
   }
   if (typeof payload.email === "string" && payload.email) {
     const email = payload.email.trim().toLowerCase();
@@ -70,8 +73,8 @@ export async function PATCH(req: Request, { params }: Ctx) {
 }
 
 export async function DELETE(req: Request, { params }: Ctx) {
-  const user = await admin(req);
-  if (!user) return unauthorized();
+  const { user, deny } = await guard(req, "owner");
+  if (!user) return deny;
 
   const { id } = await params;
   const target = await findUser(id);

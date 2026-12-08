@@ -96,7 +96,7 @@ function StatCard({ title, value, icon, chipClass, sub, loading, index = 0 }: St
 }
 
 export default function DashboardPage() {
-  const { token, user } = useAuth()
+  const { token, user, can } = useAuth()
   const reduceMotion = useReducedMotion()
   const [stats, setStats] = useState<DashboardStats | null>(null)
   const [recentBookings, setRecentBookings] = useState<Booking[]>([])
@@ -109,7 +109,8 @@ export default function DashboardPage() {
         setLoading(true)
         const [statsData, bookingsData] = await Promise.all([
           getDashboardStats(token),
-          getBookings(token, 1),
+          // Recent bookings need the Bookings scope; everyone sees the totals.
+          can('bookings', 'read') ? getBookings(token, 1) : Promise.resolve({ results: [] as Booking[] }),
         ])
         setStats(statsData)
         setRecentBookings(bookingsData.results.slice(0, 6))

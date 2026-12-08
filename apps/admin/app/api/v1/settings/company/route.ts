@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { COMPANY_FIELDS, getCompanyInfo, saveCompanyInfo, type CompanyInfo } from "@iconic/db/company";
-import { admin, unauthorized, badRequest } from "../../_lib/helpers";
+import { guard, badRequest } from "../../_lib/helpers";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PHONE_RE = /^\+?[\d\s().-]{7,20}$/;
@@ -20,14 +20,14 @@ function normalizeUrl(raw: string): string | null {
 }
 
 export async function GET(req: Request) {
-  const user = await admin(req);
-  if (!user) return unauthorized();
+  const { user, deny } = await guard(req, "owner");
+  if (!user) return deny;
   return NextResponse.json(await getCompanyInfo());
 }
 
 export async function PUT(req: Request) {
-  const user = await admin(req);
-  if (!user) return unauthorized();
+  const { user, deny } = await guard(req, "owner");
+  if (!user) return deny;
   // The Settings page is admin-only; moderators cannot change company details.
   if (user.role !== "admin") {
     return NextResponse.json(

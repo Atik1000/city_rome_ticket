@@ -9,7 +9,9 @@
     "./auth": "./src/auth.ts",
     "./serialize": "./src/serialize.ts",
     "./inventory": "./src/inventory.ts",
-    "./company": "./src/company.ts"
+    "./company": "./src/company.ts",
+    "./permissions": "./src/permissions.ts",
+    "./status-log": "./src/status-log.ts"
   },
   "scripts": {
     "db:generate": "prisma generate",

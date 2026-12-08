@@ -15,7 +15,13 @@ export async function GET(
   await refreshCartHolds();
 
   const slots = await prisma.timeSlot.findMany({
-    where: { tourDateId: Number.isFinite(id) ? id : -1, isActive: true },
+    // Paused slots (and every slot of a paused date) are hidden; sold-out ones
+    // are still listed so the page can show them as sold out.
+    where: {
+      tourDateId: Number.isFinite(id) ? id : -1,
+      isActive: true,
+      tourDate: { isActive: true },
+    },
     orderBy: { startTime: "asc" },
     take: ALL,
   });

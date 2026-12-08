@@ -258,3 +258,51 @@ ${b.items
     console.error(`[booking-email] Failed to send customer confirmation for booking #${b.id}:`, e);
   }
 }
+
+/**
+ * Tell the site owner a customer cancelled a tour from their booking history.
+ * Never throws: a mail failure must not affect the cancellation itself.
+ */
+export async function sendCancellationNotification(c: {
+  bookingId: number;
+  customerName: string | null;
+  customerEmail: string | null;
+  tourTitle: string;
+  date: string;
+  startTime: string;
+  reason: string;
+  bookingCancelled: boolean;
+}): Promise<void> {
+  try {
+    const transport = getTransport();
+    if (!transport) {
+      console.warn(`[booking-email] SMTP not set; cancellation notice for booking #${c.bookingId} was not sent.`);
+      return;
+    }
+    const name = oneLine(c.customerName) || "—";
+    const email = oneLine(c.customerEmail);
+    const rows: [string, string][] = [
+      ["Booking", `#${c.bookingId}`],
+      ["Customer", email ? `${name} (${email})` : name],
+      ["Tour", oneLine(c.tourTitle)],
+      ["Date & time", `${c.date} ${c.startTime}`],
+      ["Reason", c.reason],
+      ["Booking status", c.bookingCancelled ? "Cancelled (no tours left)" : "Other tours in this booking remain active"],
+    ];
+    await transport.sendMail({
+      from: process.env.SMTP_FROM || `"Iconic Rome Tours" <${process.env.SMTP_USER}>`,
+      to: NOTIFY_TO,
+      ...(email ? { replyTo: email } : {}),
+      subject: `Booking #${c.bookingId} – tour cancelled by customer – ${name}`,
+      text: rows.map(([k, v]) => `${k}: ${v}`).join("\n"),
+      html: `<div style="font-family:Arial,sans-serif;font-size:14px;color:#2A2118">
+<h2 style="margin:0 0 12px">Tour cancelled by customer</h2>
+<table cellpadding="6" style="border-collapse:collapse">${rows
+        .map(([k, v]) => `<tr><td style="color:#777">${esc(k)}</td><td><strong>${esc(v)}</strong></td></tr>`)
+        .join("")}</table>
+</div>`,
+    });
+  } catch (e) {
+    console.error(`[booking-email] Failed to send cancellation notice for booking #${c.bookingId}:`, e);
+  }
+}

@@ -1,9 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@iconic/db";
 import { serializeTour } from "@iconic/db/serialize";
-import {
-  admin,
-  unauthorized,
+import { guard,
   badRequest,
   notFound,
   tourDataFromPayload,
@@ -14,8 +12,8 @@ import {
 type Ctx = { params: Promise<{ id: string }> };
 
 export async function GET(req: Request, { params }: Ctx) {
-  const user = await admin(req);
-  if (!user) return unauthorized();
+  const { user, deny } = await guard(req, "tours", { readAlso: "bookings" });
+  if (!user) return deny;
 
   const { id } = await params;
   const tour = await prisma.tour.findUnique({
@@ -27,8 +25,8 @@ export async function GET(req: Request, { params }: Ctx) {
 }
 
 export async function PATCH(req: Request, { params }: Ctx) {
-  const user = await admin(req);
-  if (!user) return unauthorized();
+  const { user, deny } = await guard(req, "tours", { readAlso: "bookings" });
+  if (!user) return deny;
 
   const { id } = await params;
   const existing = await prisma.tour.findUnique({ where: { id: Number(id) } });
@@ -67,8 +65,8 @@ export async function PATCH(req: Request, { params }: Ctx) {
 }
 
 export async function DELETE(req: Request, { params }: Ctx) {
-  const user = await admin(req);
-  if (!user) return unauthorized();
+  const { user, deny } = await guard(req, "tours", { readAlso: "bookings" });
+  if (!user) return deny;
 
   const { id } = await params;
   const existing = await prisma.tour.findUnique({ where: { id: Number(id) } });

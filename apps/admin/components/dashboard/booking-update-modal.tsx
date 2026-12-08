@@ -21,7 +21,7 @@ import { updateBooking, type Booking, type TourPlan, type TourTime, type Travele
 import { splitTravelers, ticketCount } from '@/app/lib/booking-travelers'
 import { useAuth } from '@/app/contexts/auth-context'
 
-const STATUSES = ['processing', 'confirmed', 'cancelled'] as const
+const STATUSES = ['processing', 'confirmed', 'completed', 'cancelled'] as const
 
 const CATEGORIES = [
   { key: 'num_adults', label: 'Adult', price: 'price_adult' },
@@ -39,6 +39,8 @@ interface DraftItem {
   counts: Record<CatKey, number>
   original: Record<CatKey, number>
   travelers: TravelerDetail[]
+  /** Cancelled by the customer: kept for the record, no longer part of the total. */
+  cancelled: boolean
 }
 
 const countsOf = (i: Record<CatKey, number>) =>
@@ -83,6 +85,7 @@ export function BookingUpdateModal({ open, onOpenChange, booking, onSaved }: Pro
         counts: countsOf(it),
         original: countsOf(it),
         travelers: split[i].map((s) => s.traveler),
+        cancelled: it.status === 'cancelled',
       }))
     )
     setDeleted([])
@@ -92,7 +95,9 @@ export function BookingUpdateModal({ open, onOpenChange, booking, onSaved }: Pro
   }, [open, booking])
 
   const totalTickets = items.reduce((n, d) => n + ticketCount(d.counts), 0)
-  const total = items.reduce((n, d) => n + priceOf(d), 0)
+  const total = items.reduce((n, d) => n + (d.cancelled ? 0 : priceOf(d)), 0)
+  // Cancelling always needs a reason.
+  const reasonMissing = status === 'cancelled' && !reason.trim()
 
   const dirty =
     deleted.length > 0 ||
@@ -203,7 +208,9 @@ export function BookingUpdateModal({ open, onOpenChange, booking, onSaved }: Pro
               </Select>
               {status === 'cancelled' && (
                 <div className="space-y-2">
-                  <Label htmlFor="cancel-reason" className="text-foreground">Cancellation reason</Label>
+                  <Label htmlFor="cancel-reason" className="text-foreground">
+                    Cancellation reason <span className="text-destructive">*</span>
+                  </Label>
                   <Textarea
                     id="cancel-reason"
                     value={reason}
@@ -226,6 +233,9 @@ export function BookingUpdateModal({ open, onOpenChange, booking, onSaved }: Pro
                     <div className="flex items-start justify-between gap-4">
                       <div className="min-w-0">
                         <p className="font-semibold text-foreground leading-snug">{d.tour?.title ?? 'Tour'}</p>
+                        {d.cancelled && (
+                          <StatusBadge status="cancelled" label="cancelled by customer" className="mt-1.5" />
+                        )}
                         <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
                           <span className="inline-flex items-center gap-1.5">
                             <Calendar size={13} />
@@ -303,7 +313,7 @@ export function BookingUpdateModal({ open, onOpenChange, booking, onSaved }: Pro
               <Button variant="outline" onClick={() => onOpenChange(false)} disabled={submitting} className="cursor-pointer">
                 Cancel
               </Button>
-              <Button onClick={save} disabled={!dirty || submitting} className="cursor-pointer">
+              <Button onClick={save} disabled={!dirty || submitting || reasonMissing} className="cursor-pointer">
                 {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
                 Update booking
               </Button>

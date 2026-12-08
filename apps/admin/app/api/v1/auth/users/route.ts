@@ -2,14 +2,15 @@ import { NextResponse } from "next/server";
 import { prisma } from "@iconic/db";
 import { hashPassword } from "@iconic/db/auth";
 import { serializeUser, paginated } from "@iconic/db/serialize";
-import { admin, unauthorized, badRequest, pageParam } from "../../_lib/helpers";
+import { normalizeScopes, defaultScopes } from "@iconic/db/permissions";
+import { guard, badRequest, pageParam } from "../../_lib/helpers";
 
 const PAGE_SIZE = 100;
 const STAFF_ROLES = ["admin", "moderator"];
 
 export async function GET(req: Request) {
-  const user = await admin(req);
-  if (!user) return unauthorized();
+  const { user, deny } = await guard(req, "owner");
+  if (!user) return deny;
 
   const page = pageParam(req);
   const where = { role: { in: STAFF_ROLES } };
@@ -28,8 +29,8 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
-  const user = await admin(req);
-  if (!user) return unauthorized();
+  const { user, deny } = await guard(req, "owner");
+  if (!user) return deny;
 
   const payload = (await req.json().catch(() => null)) as {
     first_name?: string;
@@ -37,7 +38,7 @@ export async function POST(req: Request) {
     email?: string;
     phone?: string | null;
     password?: string;
-    role?: string;
+    scopes?: unknown;
   } | null;
   if (!payload) return badRequest({ detail: "Invalid request body." });
 
@@ -54,9 +55,9 @@ export async function POST(req: Request) {
     return badRequest({ email: ["A user with this email already exists."] });
   }
 
-  const role = STAFF_ROLES.includes((payload.role || "").toLowerCase())
-    ? payload.role!.toLowerCase()
-    : "moderator";
+  // New accounts are always Admins limited to the chosen scopes
+  // (Read + Write on every topic unless specified).
+  const scopes = payload.scopes ? normalizeScopes(payload.scopes) : defaultScopes();
 
   const created = await prisma.user.create({
     data: {
@@ -65,7 +66,8 @@ export async function POST(req: Request) {
       email,
       phone: payload.phone || null,
       passwordHash: await hashPassword(payload.password!),
-      role,
+      role: "admin",
+      scopes: JSON.stringify(scopes),
     },
   });
   return NextResponse.json(serializeUser(created), { status: 201 });

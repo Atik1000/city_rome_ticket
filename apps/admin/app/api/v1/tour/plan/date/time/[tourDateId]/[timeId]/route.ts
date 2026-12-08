@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@iconic/db";
 import { serializeTimeSlot } from "@iconic/db/serialize";
-import { admin, unauthorized, badRequest, notFound } from "../../../../../../_lib/helpers";
+import { guard, badRequest, notFound } from "../../../../../../_lib/helpers";
 
 type Ctx = { params: Promise<{ tourDateId: string; timeId: string }> };
 
@@ -14,8 +14,8 @@ async function findSlot(tourDateId: string, timeId: string) {
 }
 
 export async function PATCH(req: Request, { params }: Ctx) {
-  const user = await admin(req);
-  if (!user) return unauthorized();
+  const { user, deny } = await guard(req, "tours", { readAlso: "bookings" });
+  if (!user) return deny;
 
   const { tourDateId, timeId } = await params;
   const slot = await findSlot(tourDateId, timeId);
@@ -52,6 +52,7 @@ export async function PATCH(req: Request, { params }: Ctx) {
     }
   }
   if (typeof payload.is_active === "boolean") data.isActive = payload.is_active;
+  if (typeof payload.sold_out === "boolean") data.soldOut = payload.sold_out;
 
   const updated = await prisma.timeSlot.update({
     where: { id: slot.id },
@@ -62,8 +63,8 @@ export async function PATCH(req: Request, { params }: Ctx) {
 }
 
 export async function DELETE(req: Request, { params }: Ctx) {
-  const user = await admin(req);
-  if (!user) return unauthorized();
+  const { user, deny } = await guard(req, "tours", { readAlso: "bookings" });
+  if (!user) return deny;
 
   const { tourDateId, timeId } = await params;
   const slot = await findSlot(tourDateId, timeId);

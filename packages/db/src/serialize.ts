@@ -12,7 +12,9 @@ import type {
   ContactRequest,
   Notice,
   User,
+  StatusLog,
 } from "@prisma/client";
+import { scopesOf, hasFullAccess } from "./permissions";
 
 const money = (n: number) => n.toFixed(2);
 const parseArr = (s: string): string[] => {
@@ -126,6 +128,7 @@ export function serializeTimeSlot(s: TimeSlot & { tourDate?: TourDate }) {
     available_youth: s.availableYouth,
     available_student_eu: s.availableStudentEu,
     is_active: s.isActive,
+    sold_out: s.soldOut,
     created_at: s.createdAt.toISOString(),
   };
   if (s.tourDate) {
@@ -167,6 +170,9 @@ export function serializeBookingItem(
     num_youth: i.numYouth,
     num_student_eu: i.numStudentEu,
     item_price: money(i.itemPrice),
+    status: i.status,
+    cancelled_reason: i.cancelledReason,
+    cancelled_at: i.cancelledAt ? i.cancelledAt.toISOString() : null,
     created_at: i.createdAt.toISOString(),
     booking: i.bookingId,
     tour_plan: i.tour ? serializeTour(i.tour) : i.tourId,
@@ -238,6 +244,20 @@ export function serializeUser(u: User) {
     email: u.email,
     phone: u.phone,
     role: u.role,
+    scopes: scopesOf(u),
+    full_access: hasFullAccess(u),
+  };
+}
+
+export function serializeStatusLog(l: StatusLog) {
+  return {
+    id: l.id,
+    from_status: l.fromStatus,
+    to_status: l.toStatus,
+    reason: l.reason,
+    actor_type: l.actorType,
+    actor_name: l.actorName,
+    created_at: l.createdAt.toISOString(),
   };
 }
 

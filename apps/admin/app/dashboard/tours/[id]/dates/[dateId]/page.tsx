@@ -12,7 +12,10 @@ import { PageHeader } from '@/components/dashboard/page-header'
 import { PageLoader } from '@/components/dashboard/page-loader'
 import { EmptyState } from '@/components/dashboard/empty-state'
 import { AlertModalHeader } from '@/components/dashboard/modal-header'
-import { getTourTimes, TourTime, deleteTourTime } from '@/app/lib/api'
+import { getTourTimes, getTourDates, updateTourTime, updateTourDate, apiErrorMessage, TourTime, TourDate, deleteTourTime } from '@/app/lib/api'
+import { useAuth } from '@/app/contexts/auth-context'
+import { StatusBadge } from '@/components/dashboard/status-badge'
+import { PauseCircle, PlayCircle, Ban, Loader2 as Spinner } from 'lucide-react'
 import { getCookie } from '@/app/lib/cookies'
 import {
   AlertDialog,
@@ -30,7 +33,47 @@ export default function TimesPage() {
   const tourId = params.id as string
   const dateId = params.dateId as string
 
+  const { token: authToken, can } = useAuth()
+  const canWrite = can('tours', 'write')
+  const canDelete = can('tours', 'delete')
   const [timeSlots, setTimeSlots] = useState<TourTime[]>([])
+  // The date itself can be paused; a paused date takes no bookings at any time.
+  const [tourDate, setTourDate] = useState<TourDate | null>(null)
+  const [busyKey, setBusyKey] = useState<string | null>(null)
+  const [actionError, setActionError] = useState<string | null>(null)
+
+  useEffect(() => {
+    getTourDates(tourId)
+      .then((res) => setTourDate(res.results.find((d) => String(d.id) === dateId) ?? null))
+      .catch(() => setTourDate(null))
+  }, [tourId, dateId])
+
+  const toggleDatePaused = async () => {
+    if (!authToken || !tourDate) return
+    setBusyKey('date')
+    setActionError(null)
+    try {
+      setTourDate(await updateTourDate(authToken, tourId, dateId, { is_active: !tourDate.is_active }))
+    } catch (err) {
+      setActionError(apiErrorMessage(err, 'Failed to update this date.'))
+    } finally {
+      setBusyKey(null)
+    }
+  }
+
+  const patchSlot = async (slot: TourTime, data: { is_active?: boolean; sold_out?: boolean }) => {
+    if (!authToken) return
+    setBusyKey(`slot-${slot.id}`)
+    setActionError(null)
+    try {
+      const updated = await updateTourTime(authToken, dateId, String(slot.id), data)
+      setTimeSlots((prev) => prev.map((s) => (s.id === slot.id ? updated : s)))
+    } catch (err) {
+      setActionError(apiErrorMessage(err, 'Failed to update this time slot.'))
+    } finally {
+      setBusyKey(null)
+    }
+  }
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [timeModalOpen, setTimeModalOpen] = useState(false)
@@ -151,19 +194,48 @@ export default function TimesPage() {
         backHref={`/dashboard/tours/${tourId}`}
         title={`Time Slots for ${timeSlots[0] ? selectedDate : 'this date'}`}
         description="Manage available time slots and tickets"
-        actions={
-          <Button
-            onClick={() => {
-              setEditingTime(null)
-              setTimeModalOpen(true)
-            }}
-            className="bg-primary text-primary-foreground hover:bg-primary/90 flex items-center gap-2 cursor-pointer shadow-lg shadow-primary/15"
-          >
-            <Plus size={20} />
-            Add New Time
-          </Button>
-        }
+        actions={canWrite && (
+          <>
+            {tourDate && (
+              <Button
+                variant="outline"
+                onClick={toggleDatePaused}
+                disabled={busyKey === 'date'}
+                className="border-border bg-card flex items-center gap-2 cursor-pointer"
+              >
+                {busyKey === 'date' ? <Spinner size={18} className="animate-spin" /> : tourDate.is_active ? <PauseCircle size={18} /> : <PlayCircle size={18} />}
+                {tourDate.is_active ? 'Pause Date' : 'Resume Date'}
+              </Button>
+            )}
+            <Button
+              onClick={() => {
+                setEditingTime(null)
+                setTimeModalOpen(true)
+              }}
+              className="bg-primary text-primary-foreground hover:bg-primary/90 flex items-center gap-2 cursor-pointer shadow-lg shadow-primary/15"
+            >
+              <Plus size={20} />
+              Add New Time
+            </Button>
+          </>
+        )}
       />
+
+      {tourDate && !tourDate.is_active && (
+        <div className="flex items-start gap-3 rounded-xl border border-warning/25 bg-warning-soft p-4 text-sm text-foreground">
+          <PauseCircle className="mt-0.5 h-5 w-5 shrink-0 text-warning" aria-hidden="true" />
+          <p>
+            <span className="font-semibold">This date is paused.</span> It is hidden on the website and takes no
+            bookings at any time, whatever the time slots below say.
+          </p>
+        </div>
+      )}
+
+      {actionError && (
+        <p role="alert" className="rounded-lg border border-destructive/15 bg-destructive/5 px-3 py-2 text-sm text-destructive">
+          {actionError}
+        </p>
+      )}
 
       {/* Time Slots Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -171,9 +243,18 @@ export default function TimesPage() {
           <Card key={slot.id} className="border-border/80 overflow-hidden hover:shadow-warm-lg transition-shadow p-0 gap-0">
             {/* Time Header */}
             <div className="bg-warm-wash p-4 border-b border-border/70">
-              <h3 className="font-display text-2xl font-semibold tracking-tight text-primary mb-1 tabular-nums">
-                {slot.start_time.substring(0, 5)}
-              </h3>
+              <div className="flex items-start justify-between gap-2">
+                <h3 className="font-display text-2xl font-semibold tracking-tight text-primary mb-1 tabular-nums">
+                  {slot.start_time.substring(0, 5)}
+                </h3>
+                {!slot.is_active ? (
+                  <StatusBadge status="paused" tone="warning" />
+                ) : slot.sold_out ? (
+                  <StatusBadge status="sold out" tone="danger" />
+                ) : (
+                  <StatusBadge status="on sale" tone="success" />
+                )}
+              </div>
               <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
                 Total Capacity: {
                   slot.available_adults +
@@ -205,9 +286,32 @@ export default function TimesPage() {
                 ))}
               </div>
 
+              {canWrite && (
+                <div className="flex flex-row gap-2 pt-1">
+                  <Button
+                    variant="outline"
+                    disabled={busyKey === `slot-${slot.id}`}
+                    onClick={() => patchSlot(slot, { is_active: !slot.is_active })}
+                    className="flex-1 border-border text-foreground bg-card flex items-center justify-center gap-2 cursor-pointer"
+                  >
+                    {slot.is_active ? <PauseCircle size={16} /> : <PlayCircle size={16} />}
+                    {slot.is_active ? 'Pause' : 'Resume'}
+                  </Button>
+                  <Button
+                    variant="outline"
+                    disabled={busyKey === `slot-${slot.id}`}
+                    onClick={() => patchSlot(slot, { sold_out: !slot.sold_out })}
+                    className="flex-1 border-border text-foreground bg-card flex items-center justify-center gap-2 cursor-pointer"
+                  >
+                    <Ban size={16} />
+                    {slot.sold_out ? 'Back on sale' : 'Sold out'}
+                  </Button>
+                </div>
+              )}
+
               <div className='flex flex-row gap-2 pt-1'>
                 {/* Edit Button */}
-                <Button
+                {canWrite && <Button
                   variant="outline"
                   onClick={() => {
                     setEditingTime(slot)
@@ -217,8 +321,8 @@ export default function TimesPage() {
                 >
                   <Edit size={18} />
                   Edit
-                </Button>
-                <Button
+                </Button>}
+                {canDelete && <Button
                   variant="outline"
                   onClick={() => {
                     setIdToDelete(slot.id.toString())
@@ -228,7 +332,7 @@ export default function TimesPage() {
                 >
                   <Trash2 size={18} />
                   Delete
-                </Button>
+                </Button>}
               </div>
             </div>
           </Card>
@@ -241,7 +345,7 @@ export default function TimesPage() {
           <EmptyState
             title="No time slots scheduled"
             description="Add the first time slot to open this date for bookings."
-            action={
+            action={canWrite &&
               <Button
                 onClick={() => {
                   setEditingTime(null)

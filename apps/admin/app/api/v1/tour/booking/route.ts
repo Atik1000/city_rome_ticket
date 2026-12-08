@@ -1,21 +1,20 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@iconic/db";
 import { serializeBooking, paginated } from "@iconic/db/serialize";
-import {
-  admin,
-  unauthorized,
+import { guard,
   badRequest,
   pageParam,
   bookingInclude,
   itemPrice,
 } from "../../_lib/helpers";
 import { takeSeats } from "@iconic/db/inventory";
+import { logStatusChange, actorName } from "@iconic/db/status-log";
 
 const PAGE_SIZE = 20; // matches ITEMS_PER_PAGE on the bookings page
 
 export async function GET(req: Request) {
-  const user = await admin(req);
-  if (!user) return unauthorized();
+  const { user, deny } = await guard(req, "bookings");
+  if (!user) return deny;
 
   const url = new URL(req.url);
   const page = pageParam(req);
@@ -68,8 +67,8 @@ interface SingleItemPayload {
 }
 
 export async function POST(req: Request) {
-  const user = await admin(req);
-  if (!user) return unauthorized();
+  const { user, deny } = await guard(req, "bookings");
+  if (!user) return deny;
 
   const payload = (await req.json().catch(() => null)) as Record<string, unknown> | null;
   if (!payload) return badRequest({ detail: "Invalid request body." });
@@ -112,7 +111,7 @@ export async function POST(req: Request) {
     ? payload.traveler_details
     : [];
   const status =
-    typeof payload.status === "string" && ["processing", "confirmed", "cancelled"].includes(payload.status)
+    typeof payload.status === "string" && ["processing", "confirmed", "completed", "cancelled"].includes(payload.status)
       ? payload.status
       : "confirmed";
 
@@ -121,7 +120,7 @@ export async function POST(req: Request) {
     if (status !== "cancelled" && !(await takeSeats(tx, slot.id, counts))) {
       return null;
     }
-    return tx.booking.create({
+    const created = await tx.booking.create({
       data: {
         userType: "admin",
         totalPrice: price,
@@ -144,6 +143,14 @@ export async function POST(req: Request) {
       },
       include: bookingInclude,
     });
+    await logStatusChange(tx, {
+      entityType: "booking",
+      entityId: created.id,
+      fromStatus: null,
+      toStatus: status,
+      actor: { type: "admin", id: user.id, name: actorName(user) },
+    });
+    return created;
   });
 
   if (!booking) {

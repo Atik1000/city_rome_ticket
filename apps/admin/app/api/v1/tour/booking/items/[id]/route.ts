@@ -1,9 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@iconic/db";
 import { serializeBookingItem } from "@iconic/db/serialize";
-import {
-  admin,
-  unauthorized,
+import { guard,
   badRequest,
   notFound,
   itemPrice,
@@ -13,8 +11,8 @@ export async function PATCH(
   req: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const user = await admin(req);
-  if (!user) return unauthorized();
+  const { user, deny } = await guard(req, "bookings");
+  if (!user) return deny;
 
   const { id } = await params;
   const item = await prisma.bookingItem.findUnique({
@@ -22,6 +20,9 @@ export async function PATCH(
     include: { tour: true, booking: true },
   });
   if (!item) return notFound();
+  if (item.status === "cancelled") {
+    return badRequest({ detail: "This item was cancelled and can no longer be changed." });
+  }
 
   const payload = (await req.json().catch(() => null)) as Record<string, unknown> | null;
   if (!payload) return badRequest({ detail: "Invalid request body." });
@@ -64,7 +65,7 @@ export async function PATCH(
     });
 
     const items = await tx.bookingItem.findMany({
-      where: { bookingId: item.bookingId },
+      where: { bookingId: item.bookingId, status: { not: "cancelled" } },
     });
     await tx.booking.update({
       where: { id: item.bookingId },

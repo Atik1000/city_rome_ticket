@@ -6,6 +6,10 @@ import { Card } from '@/components/ui/card'
 import { MessageSquare } from 'lucide-react'
 import { ModalHeader } from '@/components/dashboard/modal-header'
 import { StatusBadge } from '@/components/dashboard/status-badge'
+import { StatusHistory } from '@/components/dashboard/status-history'
+import { useEffect, useState } from 'react'
+import { getContactRequest, type StatusLog } from '@/app/lib/api'
+import { useAuth } from '@/app/contexts/auth-context'
 
 interface ContactRequest {
   id: string
@@ -30,6 +34,20 @@ export function ContactRequestModal({
   onClose,
   request,
 }: ContactRequestModalProps) {
+  const { token } = useAuth()
+  const [logs, setLogs] = useState<StatusLog[] | undefined>(undefined)
+
+  // The list holds no history; fetch it when the request is opened.
+  useEffect(() => {
+    if (!isOpen || !token) return
+    let cancelled = false
+    setLogs(undefined)
+    getContactRequest(token, request.id)
+      .then((detail) => { if (!cancelled) setLogs(detail.status_logs ?? []) })
+      .catch(() => { if (!cancelled) setLogs([]) })
+    return () => { cancelled = true }
+  }, [isOpen, token, request.id, request.status])
+
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent className="max-w-2xl p-0 overflow-hidden">
@@ -117,6 +135,11 @@ export function ContactRequestModal({
                     {request.message}
                   </p>
                 </div>
+              </div>
+
+              <div>
+                <div className="gold-hairline mb-6" aria-hidden="true" />
+                <StatusHistory logs={logs} loading={logs === undefined} />
               </div>
             </div>
           </div>

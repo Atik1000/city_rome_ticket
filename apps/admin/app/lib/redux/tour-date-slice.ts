@@ -11,6 +11,7 @@ export interface DateResult {
     is_active: boolean
     created_at: string
     tour_plan: number
+    time_count?: number
     times?: any[]
 }
 

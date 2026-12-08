@@ -13,7 +13,10 @@ import { PageLoader } from '@/components/dashboard/page-loader'
 import { StatusBadge } from '@/components/dashboard/status-badge'
 import { EmptyState } from '@/components/dashboard/empty-state'
 import { AlertModalHeader } from '@/components/dashboard/modal-header'
-import { getTourPlanDetail, deleteTourPlan, TourPlan } from '@/app/lib/api'
+import { getTourPlanDetail, deleteTourPlan, updateTourDate, apiErrorMessage, TourPlan } from '@/app/lib/api'
+import { useAuth } from '@/app/contexts/auth-context'
+import { BulkDatesModal } from '@/components/dashboard/bulk-dates-modal'
+import { PauseCircle, PlayCircle, CalendarRange } from 'lucide-react'
 import { getCookie } from '@/app/lib/cookies'
 import { DateModal } from '@/components/dashboard/date-modal'
 import { TourFormModal } from '@/components/dashboard/tour-form-modal'
@@ -27,39 +30,6 @@ import {
   AlertDialogFooter,
   } from "@/components/ui/alert-dialog"
 
-const TimeSlotCount = ({ dateId }: { dateId: string }) => {
-  const [count, setCount] = useState<number | null>(null)
-  const [isLoading, setIsLoading] = useState(true)
-
-  useEffect(() => {
-    const fetchCount = async () => {
-      try {
-        const token = getCookie('access_token')
-        if (token) {
-          const response = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/tour/plan/date/time/${dateId}`, {
-            headers: { 'Authorization': `Bearer ${token}` }
-          })
-          const data = await response.json()
-          setCount(data.count || 0)
-        }
-      } catch (err) {
-        console.error('Failed to fetch time count:', err)
-      } finally {
-        setIsLoading(false)
-      }
-    }
-    fetchCount()
-  }, [dateId])
-
-  if (isLoading) return <Loader2 className="h-3 w-3 animate-spin text-muted-foreground" />
-
-  return (
-    <span className="text-xs text-muted-foreground mt-1">
-      {count} time slot{count !== 1 ? 's' : ''}
-    </span>
-  )
-}
-
 export default function TourDetailsPage() {
   const router = useRouter()
   const params = useParams()
@@ -72,6 +42,27 @@ export default function TourDetailsPage() {
   const [isDeleting, setIsDeleting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [currentImageIndex, setCurrentImageIndex] = useState(0)
+  const { token: authToken, can } = useAuth()
+  const canWrite = can('tours', 'write')
+  const [bulkModalOpen, setBulkModalOpen] = useState(false)
+  const [pausingDateId, setPausingDateId] = useState<number | null>(null)
+  const [dateError, setDateError] = useState<string | null>(null)
+
+  // Pause a date to stop taking bookings on it, or resume it.
+  const toggleDatePaused = async (date: { id: number; is_active: boolean }) => {
+    if (!authToken) return
+    setPausingDateId(date.id)
+    setDateError(null)
+    try {
+      await updateTourDate(authToken, tourId, date.id, { is_active: !date.is_active })
+      await dispatch(fetchTourDates(parseInt(tourId)))
+    } catch (err) {
+      setDateError(apiErrorMessage(err, 'Failed to update this date.'))
+    } finally {
+      setPausingDateId(null)
+    }
+  }
+
   const [dateModalOpen, setDateModalOpen] = useState(false)
   const [editModalOpen, setEditModalOpen] = useState(false)
 
@@ -264,22 +255,22 @@ export default function TourDetailsPage() {
           </Card>
           {/* Actions */}
           <div className="flex gap-2">
-            <Button
+            {canWrite && <Button
               variant="outline"
               onClick={() => setEditModalOpen(true)}
               className="flex-1 border-border text-foreground hover:text-primary hover:bg-primary/10 bg-card h-10 cursor-pointer"
             >
               <Edit size={18} />
               Edit
-            </Button>
-            <Button
+            </Button>}
+            {can('tours', 'delete') && <Button
               variant="outline"
               onClick={() => setIsDeleteDialogOpen(true)}
               className="flex-1 border-destructive/25 text-destructive hover:text-destructive hover:bg-destructive/10 bg-card h-10 cursor-pointer"
             >
               <Trash2 size={18} />
               Delete
-            </Button>
+            </Button>}
           </div>
         </div>
 
@@ -445,26 +436,46 @@ export default function TourDetailsPage() {
           <Card className="p-6 border-border/80 shadow-warm">
             <div className="flex items-center justify-between mb-4">
               <h2 className="font-display text-lg font-semibold tracking-tight text-foreground">Date & Tickets</h2>
-              <Button
-                size="sm"
-                variant="outline"
-                className="cursor-pointer border-border text-foreground hover:text-primary hover:bg-primary/10 bg-card flex items-center gap-2"
-                onClick={() => setDateModalOpen(true)}
-              >
-                <Plus size={16} />
-                Add New Date
-              </Button>
+              {canWrite && (
+                <div className="flex flex-wrap justify-end gap-2">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="cursor-pointer border-border text-foreground hover:text-primary hover:bg-primary/10 bg-card flex items-center gap-2"
+                    onClick={() => setBulkModalOpen(true)}
+                  >
+                    <CalendarRange size={16} />
+                    Bulk Add
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="cursor-pointer border-border text-foreground hover:text-primary hover:bg-primary/10 bg-card flex items-center gap-2"
+                    onClick={() => setDateModalOpen(true)}
+                  >
+                    <Plus size={16} />
+                    Add New Date
+                  </Button>
+                </div>
+              )}
             </div>
+
+            {dateError && (
+              <p role="alert" className="mb-3 rounded-lg border border-destructive/15 bg-destructive/5 px-3 py-2 text-sm text-destructive">
+                {dateError}
+              </p>
+            )}
 
             {isDatesLoading && reduxDates.length === 0 ? (
               <div className="flex justify-center py-4">
                 <Loader2 className="h-6 w-6 animate-spin text-primary" />
               </div>
             ) : reduxDates.length > 0 ? (
-              <div className="space-y-2 mb-4">
+              <div className="space-y-2 mb-4 max-h-[560px] overflow-y-auto pr-1">
                 {reduxDates.map((date: any) => (
-                  <Link key={date.id} href={`/dashboard/tours/${tour.id}/dates/${date.id}`}>
-                    <div className="group flex items-center justify-between gap-3 bg-secondary/40 p-3 rounded-lg border border-border/70 hover:border-gold/60 hover:bg-accent/35 transition-colors cursor-pointer">
+                  <div key={date.id} className="flex items-stretch gap-2">
+                  <Link href={`/dashboard/tours/${tour.id}/dates/${date.id}`} className="min-w-0 flex-1">
+                    <div className={`group flex items-center justify-between gap-3 p-3 rounded-lg border border-border/70 hover:border-gold/60 hover:bg-accent/35 transition-colors cursor-pointer ${date.is_active ? 'bg-secondary/40' : 'bg-muted/60'}`}>
                       <div className="flex items-center gap-2.5 min-w-0">
                         <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary ring-1 ring-gold/25">
                           <CalendarDays size={15} />
@@ -478,11 +489,36 @@ export default function TourDetailsPage() {
                         </span>
                       </div>
                       <div className="flex items-center gap-2">
-                        <TimeSlotCount dateId={date.id.toString()} />
+                        {!date.is_active && <StatusBadge status="paused" tone="warning" />}
+                        {typeof date.time_count === 'number' && (
+                          <span className="text-xs text-muted-foreground whitespace-nowrap">
+                            {date.time_count} time slot{date.time_count !== 1 ? 's' : ''}
+                          </span>
+                        )}
                         <ChevronRight size={16} className="text-muted-foreground/60 group-hover:text-primary transition-colors" aria-hidden="true" />
                       </div>
                     </div>
                   </Link>
+                  {canWrite && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={pausingDateId === date.id}
+                      onClick={() => toggleDatePaused(date)}
+                      aria-label={`${date.is_active ? 'Pause' : 'Resume'} ${date.date}`}
+                      className="h-auto shrink-0 cursor-pointer border-border bg-card text-foreground"
+                    >
+                      {pausingDateId === date.id ? (
+                        <Loader2 size={15} className="animate-spin" />
+                      ) : date.is_active ? (
+                        <PauseCircle size={15} />
+                      ) : (
+                        <PlayCircle size={15} />
+                      )}
+                      {date.is_active ? 'Pause' : 'Resume'}
+                    </Button>
+                  )}
+                  </div>
                 ))}
               </div>
             ) : (
@@ -502,6 +538,13 @@ export default function TourDetailsPage() {
         onOpenChange={setEditModalOpen}
         tour={tour}
         onSaved={fetchTourDetail}
+      />
+
+      <BulkDatesModal
+        isOpen={bulkModalOpen}
+        onClose={() => setBulkModalOpen(false)}
+        onSaved={() => dispatch(fetchTourDates(parseInt(tourId)))}
+        tourId={tourId}
       />
 
       <DateModal

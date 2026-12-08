@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@iconic/db";
 import { serializeTourDate, paginated } from "@iconic/db/serialize";
-import { admin, unauthorized, badRequest, notFound } from "../../../../_lib/helpers";
+import { guard, badRequest, notFound } from "../../../../_lib/helpers";
 
 type Ctx = { params: Promise<{ tourId: string }> };
 
@@ -12,17 +12,27 @@ export async function GET(_req: Request, { params }: Ctx) {
 
   const [count, dates] = await Promise.all([
     prisma.tourDate.count({ where }),
-    prisma.tourDate.findMany({ where, orderBy: { date: "asc" }, take: 1000 }),
+    prisma.tourDate.findMany({
+      where,
+      orderBy: { date: "asc" },
+      take: 1000,
+      include: { _count: { select: { timeSlots: true } } },
+    }),
   ]);
 
   return NextResponse.json(
-    paginated(dates.map(serializeTourDate), count, 1, 1000)
+    paginated(
+      dates.map((d) => ({ ...serializeTourDate(d), time_count: d._count.timeSlots })),
+      count,
+      1,
+      1000
+    )
   );
 }
 
 export async function POST(req: Request, { params }: Ctx) {
-  const user = await admin(req);
-  if (!user) return unauthorized();
+  const { user, deny } = await guard(req, "tours", { readAlso: "bookings" });
+  if (!user) return deny;
 
   const { tourId } = await params;
   const tour = await prisma.tour.findUnique({ where: { id: Number(tourId) } });

@@ -742,6 +742,19 @@ export default function TourAvailabilityPage({ tourId }: { tourId: number }) {
                             >
                                 {timeSlots.map(slot => {
                                     const isSelected = selectedTimeSlot?.id === slot.id
+                                    if (slot.sold_out) {
+                                        return (
+                                            <span
+                                                key={slot.id}
+                                                aria-disabled="true"
+                                                title="Sold out"
+                                                className="relative flex flex-col items-center px-6 py-1.5 rounded-lg border border-ink/10 bg-ink/5 text-sm font-semibold text-ink/40 cursor-not-allowed"
+                                            >
+                                                <span className="line-through">{slot.start_time.split(':').slice(0, 2).join(':')}</span>
+                                                <span className="text-[10px] font-bold uppercase tracking-wide text-red-600/80">Sold out</span>
+                                            </span>
+                                        )
+                                    }
                                     return (
                                         <motion.button
                                             key={slot.id}
@@ -785,10 +798,12 @@ export default function TourAvailabilityPage({ tourId }: { tourId: number }) {
                         <h3 className="font-serif font-semibold text-ink text-xl sm:text-2xl mb-4">{tour.title}</h3>
 
                         <div className="flex flex-wrap gap-3 mb-5">
-                            <span className="inline-flex items-center gap-1.5 rounded-full border border-gold/30 bg-cream/60 px-3 py-1 text-xs font-medium text-ink/80">
-                                <Clock size={14} className="text-gold" />
-                                14 hours
-                            </span>
+                            {tour.duration_label && (
+                                <span className="inline-flex items-center gap-1.5 rounded-full border border-gold/30 bg-cream/60 px-3 py-1 text-xs font-medium text-ink/80">
+                                    <Clock size={14} className="text-gold" />
+                                    {tour.duration_label}
+                                </span>
+                            )}
                             <span className="inline-flex items-center gap-1.5 rounded-full border border-gold/30 bg-cream/60 px-3 py-1 text-xs font-medium text-ink/80">
                                 <Users size={14} className="text-gold" />
                                 Guide: English

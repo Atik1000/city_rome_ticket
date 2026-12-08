@@ -12,7 +12,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Badge } from '@/components/ui/badge'
-import { updateBookingStatus, updateContactRequestStatus } from '@/app/lib/api'
+import { updateBookingStatus, updateContactRequestStatus, apiErrorMessage } from '@/app/lib/api'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -55,7 +55,9 @@ export function StatusModal({
   const [alertType, setAlertType] = useState<'success' | 'error'>('success')
   const [alertMessage, setAlertMessage] = useState('')
 
-  const defaultBookingOptions = ["processing", "confirmed", "cancelled"]
+  const defaultBookingOptions = ["processing", "confirmed", "completed", "cancelled"]
+  // Cancelling always needs a reason.
+  const reasonMissing = newStatus === 'cancelled' && !cancelledReason.trim()
   const statusOptions = providedOptions || defaultBookingOptions
 
   const handleSave = async () => {
@@ -63,7 +65,7 @@ export function StatusModal({
       setLoading(true)
       const payload: { status: string, cancelled_reason?: string | null } = { status: newStatus }
       if (newStatus === 'cancelled') {
-        payload.cancelled_reason = cancelledReason
+        payload.cancelled_reason = cancelledReason.trim()
       } else {
         payload.cancelled_reason = null
       }
@@ -83,8 +85,8 @@ export function StatusModal({
       let errorMessage = `Failed to update ${type} status.`
       if (err.status && Array.isArray(err.status)) {
         errorMessage = err.status.join(', ')
-      } else if (err.detail) {
-        errorMessage = err.detail
+      } else {
+        errorMessage = apiErrorMessage(err, errorMessage)
       }
       setAlertMessage(errorMessage)
       setShowAlert(true)
@@ -143,7 +145,7 @@ export function StatusModal({
             {(type === 'booking' || type === 'contact') && newStatus === 'cancelled' && (
               <div className="space-y-2 animate-in fade-in slide-in-from-top-2 duration-300">
                 <Label htmlFor="cancelled-reason" className="text-foreground">
-                  Cancelled Reason
+                  Cancellation Reason <span className="text-destructive">*</span>
                 </Label>
                 <Textarea
                   id="cancelled-reason"
@@ -151,7 +153,10 @@ export function StatusModal({
                   value={cancelledReason}
                   onChange={(e) => setCancelledReason(e.target.value)}
                   className="border-border min-h-[100px]"
+                  required
+                  aria-required="true"
                 />
+                <p className="text-xs text-muted-foreground">A reason is required to cancel.</p>
               </div>
             )}
           </div>
@@ -169,7 +174,7 @@ export function StatusModal({
             <Button
               onClick={handleSave}
               className="flex-1 bg-primary text-primary-foreground hover:bg-primary/90 cursor-pointer shadow-lg shadow-primary/15"
-              disabled={loading || (newStatus === currentStatus && (newStatus !== 'cancelled' || !cancelledReason))}
+              disabled={loading || newStatus === currentStatus || reasonMissing}
             >
               {loading ? (
                 <>

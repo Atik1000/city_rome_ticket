@@ -2,13 +2,13 @@ import { NextResponse } from "next/server";
 import { prisma } from "@iconic/db";
 import { serializeTimeSlot, paginated } from "@iconic/db/serialize";
 import { refreshCartHolds } from "@iconic/db/inventory";
-import { admin, unauthorized, badRequest, notFound } from "../../../../../_lib/helpers";
+import { guard, badRequest, notFound } from "../../../../../_lib/helpers";
 
 type Ctx = { params: Promise<{ tourDateId: string }> };
 
 export async function GET(req: Request, { params }: Ctx) {
-  const user = await admin(req);
-  if (!user) return unauthorized();
+  const { user, deny } = await guard(req, "tours", { readAlso: "bookings" });
+  if (!user) return deny;
 
   const { tourDateId } = await params;
   const where = { tourDateId: Number(tourDateId) };
@@ -31,8 +31,8 @@ export async function GET(req: Request, { params }: Ctx) {
 }
 
 export async function POST(req: Request, { params }: Ctx) {
-  const user = await admin(req);
-  if (!user) return unauthorized();
+  const { user, deny } = await guard(req, "tours", { readAlso: "bookings" });
+  if (!user) return deny;
 
   const { tourDateId } = await params;
   const tourDate = await prisma.tourDate.findUnique({

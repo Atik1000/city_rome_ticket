@@ -1,13 +1,13 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@iconic/db";
 import { serializeNotice } from "@iconic/db/serialize";
-import { admin, unauthorized, badRequest, notFound } from "../../../_lib/helpers";
+import { guard, badRequest, notFound } from "../../../_lib/helpers";
 
 type Ctx = { params: Promise<{ id: string }> };
 
 export async function GET(req: Request, { params }: Ctx) {
-  const user = await admin(req);
-  if (!user) return unauthorized();
+  const { user, deny } = await guard(req, "notices");
+  if (!user) return deny;
 
   const { id } = await params;
   const notice = await prisma.notice.findUnique({ where: { id: Number(id) } });
@@ -16,8 +16,8 @@ export async function GET(req: Request, { params }: Ctx) {
 }
 
 export async function PATCH(req: Request, { params }: Ctx) {
-  const user = await admin(req);
-  if (!user) return unauthorized();
+  const { user, deny } = await guard(req, "notices");
+  if (!user) return deny;
 
   const { id } = await params;
   const existing = await prisma.notice.findUnique({ where: { id: Number(id) } });
@@ -55,8 +55,8 @@ export async function PATCH(req: Request, { params }: Ctx) {
 }
 
 export async function DELETE(req: Request, { params }: Ctx) {
-  const user = await admin(req);
-  if (!user) return unauthorized();
+  const { user, deny } = await guard(req, "notices");
+  if (!user) return deny;
 
   const { id } = await params;
   const existing = await prisma.notice.findUnique({ where: { id: Number(id) } });

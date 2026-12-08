@@ -934,7 +934,7 @@ export default function TourDetailPage({ tourId }: { tourId: number }) {
                 )}
               </div> */}
 
-              {(tour.meeting_location_line || tour.contact_name) && (
+              {(tour.meeting_location_line || tour.contact_name || tour.contact_whatsapp || tour.contact_email) && (
                 <div className="mb-12 pb-8 border-b border-gray-200 grid grid-cols-1 md:grid-cols-2 gap-6">
                   {tour.meeting_location_line && (
                     <div className="rounded-2xl border border-gold/25 bg-cream/50 p-6">
@@ -958,11 +958,11 @@ export default function TourDetailPage({ tourId }: { tourId: number }) {
                       </div>
                     </div>
                   )}
-                  {tour.contact_name && (
+                  {(tour.contact_name || tour.contact_whatsapp || tour.contact_email) && (
                     <div className="rounded-2xl border border-gold/25 bg-cream/50 p-6">
                       <p className="eyebrow mb-2">Questions before you go?</p>
                       <h2 className="font-serif text-2xl font-semibold text-ink mb-4">Contact person</h2>
-                      <p className="font-semibold text-ink mb-3">{tour.contact_name}</p>
+                      {tour.contact_name && <p className="font-semibold text-ink mb-3">{tour.contact_name}</p>}
                       <div className="space-y-2 text-sm">
                         {tour.contact_whatsapp && (
                           <a
@@ -1042,7 +1042,8 @@ export default function TourDetailPage({ tourId }: { tourId: number }) {
                 )}
               </div>
 
-              {/* Important Information */}
+              {/* Important Information: every list is optional, so hide the card when all are empty */}
+              {(tour.not_suitable_for?.length > 0 || tour.not_allowed?.length > 0 || tour.know_before_you_go?.length > 0) && (
               <div className="mb-12 rounded-2xl border border-gold/20 bg-white p-6 sm:p-8 shadow-warm">
                 <h2 className="font-serif text-2xl font-semibold text-ink mb-6">Important information</h2>
                 <div className="grid grid-cols-1 md:grid-cols-1 gap-8">
@@ -1084,6 +1085,7 @@ export default function TourDetailPage({ tourId }: { tourId: number }) {
                   </div>
                 </div>
               </div>
+              )}
             </div>
           </div>
 

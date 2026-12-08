@@ -37,7 +37,7 @@ const MotionLink = motion.create(Link)
 
 export function Sidebar({ isMobile = false, onClose, isCollapsed = false }: SidebarProps) {
   const pathname = usePathname()
-  const { logout, user } = useAuth()
+  const { logout, can, isOwner } = useAuth()
   const [showLogoutDialog, setShowLogoutDialog] = useState(false)
   const reduceMotion = useReducedMotion()
 
@@ -55,12 +55,14 @@ export function Sidebar({ isMobile = false, onClose, isCollapsed = false }: Side
   const linkHover = reduceMotion ? {} : { whileHover: 'hover' as const }
   const iconVariants = reduceMotion ? undefined : { hover: { scale: 1.05 } }
 
+  // Each admin only sees the areas their scopes let them read.
   const sections = [
     {
       label: 'Overview',
       routes: [
         {
           label: 'Dashboard',
+          show: true,
           icon: LayoutDashboard,
           href: '/dashboard',
           active: pathname === '/dashboard',
@@ -72,30 +74,35 @@ export function Sidebar({ isMobile = false, onClose, isCollapsed = false }: Side
       routes: [
         {
           label: 'Tours',
+          show: can('tours', 'read'),
           icon: Plane,
           href: '/dashboard/tours',
           active: pathname.includes('/tours'),
         },
         {
           label: 'Bookings',
+          show: can('bookings', 'read'),
           icon: BookOpen,
           href: '/dashboard/bookings',
           active: pathname.includes('/bookings'),
         },
         {
           label: 'Contact Requests',
+          show: can('contacts', 'read'),
           icon: MessageSquare,
           href: '/dashboard/contact-requests',
           active: pathname.includes('/contact-requests'),
         },
         {
           label: 'Notices',
+          show: can('notices', 'read'),
           icon: Bell,
           href: '/dashboard/notices',
           active: pathname.includes('/notices'),
         },
         {
           label: 'Blogs',
+          show: can('blogs', 'read'),
           icon: Newspaper,
           href: '/dashboard/blogs',
           active: pathname.includes('/blogs'),
@@ -103,6 +110,10 @@ export function Sidebar({ isMobile = false, onClose, isCollapsed = false }: Side
       ],
     },
   ]
+
+  const visibleSections = sections
+    .map((section) => ({ ...section, routes: section.routes.filter((r) => r.show) }))
+    .filter((section) => section.routes.length > 0)
 
   const handleLinkClick = () => {
     if (isMobile && onClose) {
@@ -165,7 +176,7 @@ export function Sidebar({ isMobile = false, onClose, isCollapsed = false }: Side
 
         {/* Navigation Links */}
         <nav className="flex-1 overflow-y-auto py-4 px-3">
-          {sections.map((section, sectionIndex) => (
+          {visibleSections.map((section, sectionIndex) => (
             <div key={section.label}>
               {shouldShowLabels ? (
                 <p
@@ -225,7 +236,7 @@ export function Sidebar({ isMobile = false, onClose, isCollapsed = false }: Side
         {/* Bottom Section - Settings & Logout */}
         <div className="border-t border-sidebar-border p-3 space-y-2 flex-shrink-0">
           {/* Settings Link */}
-          {user?.role === 'admin' && (
+          {isOwner && (
             <MotionLink
               href="/dashboard/settings"
               onClick={handleLinkClick}

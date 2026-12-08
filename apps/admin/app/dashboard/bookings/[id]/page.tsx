@@ -2,12 +2,14 @@
 
 import { useState, useEffect } from 'react'
 import Link from 'next/link'
-import { useParams } from 'next/navigation'
+import { useParams, useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
-import { ChevronLeft, ChevronRight, X, AlertCircle, Calendar, Clock, Users, Euro, Mail, User, Phone, Globe } from 'lucide-react'
-import { getBookingById, Booking, TourTime, TourPlan } from '@/app/lib/api'
+import { ChevronLeft, ChevronRight, X, AlertCircle, Calendar, Clock, Users, Euro, Mail, User, Phone, Globe, Trash2 } from 'lucide-react'
+import { getBookingById, deleteBooking, apiErrorMessage, Booking, TourTime, TourPlan } from '@/app/lib/api'
+import { StatusHistory } from '@/components/dashboard/status-history'
+import { ConfirmDeleteDialog } from '@/components/dashboard/confirm-delete-dialog'
 import { useAuth } from '@/app/contexts/auth-context'
 import { BookingUpdateModal } from '@/components/dashboard/booking-update-modal'
 import { PageHeader } from '@/components/dashboard/page-header'
@@ -17,7 +19,9 @@ import { splitTravelers } from '@/app/lib/booking-travelers'
 
 export default function BookingDetailsPage() {
   const params = useParams()
-  const { token } = useAuth()
+  const { token, can } = useAuth()
+  const router = useRouter()
+  const [deleteOpen, setDeleteOpen] = useState(false)
   const bookingId = params.id as string
   const [booking, setBooking] = useState<Booking | null>(null)
   const [loading, setLoading] = useState(true)
@@ -138,6 +142,17 @@ export default function BookingDetailsPage() {
                       {tourPlan && (
                         <div className="mb-6">
                           <h3 className="font-display text-xl font-semibold tracking-tight text-foreground mb-2">{tourPlan.title}</h3>
+                          {item.status === 'cancelled' && (
+                            <div className="mb-3 rounded-lg border border-destructive/15 bg-destructive/5 p-3">
+                              <StatusBadge status="cancelled" label="cancelled by customer" />
+                              {item.cancelled_reason && (
+                                <p className="mt-2 text-sm text-foreground/80">
+                                  <span className="font-semibold text-destructive">Reason: </span>
+                                  {item.cancelled_reason}
+                                </p>
+                              )}
+                            </div>
+                          )}
                           <p className="text-sm text-muted-foreground transition-all cursor-pointer">
                             {tourPlan.description}
                           </p>
@@ -347,6 +362,11 @@ export default function BookingDetailsPage() {
             </div>
           </Card>
 
+          {/* Status history: who changed the status, and when */}
+          <Card className="p-6 border-border shadow-sm">
+            <StatusHistory logs={booking.status_logs} />
+          </Card>
+
         </div>
 
         {/* Sidebar Summary */}
@@ -393,13 +413,37 @@ export default function BookingDetailsPage() {
                   Back to All Bookings
                 </Link>
               </Button>
-              <Button className="flex-1 cursor-pointer" onClick={() => setEditModalOpen(true)}>
-                Edit
-              </Button>
+              {can('bookings', 'write') && (
+                <Button className="flex-1 cursor-pointer" onClick={() => setEditModalOpen(true)}>
+                  Edit
+                </Button>
+              )}
             </div>
+            {can('bookings', 'delete') && (
+              <Button
+                variant="outline"
+                className="mt-3 w-full border-destructive/30 text-destructive hover:bg-destructive/5 hover:text-destructive cursor-pointer"
+                onClick={() => setDeleteOpen(true)}
+              >
+                <Trash2 size={15} /> Delete Booking
+              </Button>
+            )}
           </Card>
         </div>
       </div>
+
+      <ConfirmDeleteDialog
+        open={deleteOpen}
+        onOpenChange={setDeleteOpen}
+        title={`Delete booking #${booking.id}?`}
+        description="This permanently removes the booking and its history. Any tickets it holds go back on sale. This cannot be undone."
+        confirmLabel="Delete Booking"
+        onConfirm={async () => {
+          await deleteBooking(token!, booking.id)
+          router.push('/dashboard/bookings')
+        }}
+        errorFallback="Failed to delete this booking."
+      />
 
       {/* Edit Booking Modal */}
       <BookingUpdateModal

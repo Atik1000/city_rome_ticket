@@ -4,6 +4,7 @@ import React, { createContext, useContext, useState, useCallback, useEffect } fr
 import { useRouter, usePathname } from 'next/navigation'
 import { loginAdmin, getCurrentUser, ApiErrorResponse } from '@/app/lib/api'
 import { setCookie, getCookie, deleteCookie } from '@/app/lib/cookies'
+import type { ScopeTopic, ScopeAction } from '@iconic/db/permissions'
 
 interface AuthContextType {
   isAuthenticated: boolean
@@ -11,6 +12,10 @@ interface AuthContextType {
   token: string | null
   login: (email: string, password: string) => Promise<{ success: boolean; error?: string | string[] }>
   logout: () => void
+  /** Whether the signed-in admin's scopes allow this action on this topic. */
+  can: (topic: ScopeTopic, action: ScopeAction) => boolean
+  /** Owner account: also manages users and company settings. */
+  isOwner: boolean
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined)
@@ -94,6 +99,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     router.push('/login')
   }, [router])
 
+  const can = useCallback(
+    (topic: ScopeTopic, action: ScopeAction) =>
+      Array.isArray(user?.scopes?.[topic]) && user.scopes[topic].includes(action),
+    [user]
+  )
+  const isOwner = !!user?.full_access
+
   if (isLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background">
@@ -103,7 +115,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <AuthContext.Provider value={{ isAuthenticated, user, token: getCookie('access_token') || null, login, logout }}>
+    <AuthContext.Provider value={{ isAuthenticated, user, token: getCookie('access_token') || null, login, logout, can, isOwner }}>
       {children}
     </AuthContext.Provider>
   )

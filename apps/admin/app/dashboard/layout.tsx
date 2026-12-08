@@ -3,10 +3,19 @@
 import React from "react"
 
 import { useState, useEffect } from 'react'
-import { useRouter } from 'next/navigation'
+import { useRouter, usePathname } from 'next/navigation'
+import type { ScopeTopic } from '@iconic/db/permissions'
 import { useAuth } from '@/app/contexts/auth-context'
 import { Sidebar } from '@/components/dashboard/sidebar'
 import { Topbar } from '@/components/dashboard/topbar'
+
+const AREAS: { prefix: string; topic: ScopeTopic; label: string }[] = [
+  { prefix: '/dashboard/tours', topic: 'tours', label: 'Tours' },
+  { prefix: '/dashboard/bookings', topic: 'bookings', label: 'Bookings' },
+  { prefix: '/dashboard/contact-requests', topic: 'contacts', label: 'Contact Requests' },
+  { prefix: '/dashboard/notices', topic: 'notices', label: 'Notices' },
+  { prefix: '/dashboard/blogs', topic: 'blogs', label: 'Blogs' },
+]
 
 export default function DashboardLayout({
   children,
@@ -16,8 +25,12 @@ export default function DashboardLayout({
   const [isSidebarOpen, setIsSidebarOpen] = useState(false)
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false)
   const [isMobile, setIsMobile] = useState(false)
-  const { isAuthenticated } = useAuth()
+  const { isAuthenticated, can } = useAuth()
   const router = useRouter()
+  const pathname = usePathname()
+  // Typing a URL must not get around the sidebar: each area needs its Read scope.
+  const area = AREAS.find((a) => pathname.startsWith(a.prefix))
+  const blocked = !!area && !can(area.topic, 'read')
 
   useEffect(() => {
     // Check if mobile on mount and on resize
@@ -92,7 +105,16 @@ export default function DashboardLayout({
         }`}
       >
         <div className="p-4 sm:p-6 md:p-8 min-h-full w-full">
-          {children}
+          {blocked ? (
+            <div role="alert" className="mx-auto mt-16 max-w-md rounded-2xl border border-border bg-card p-8 text-center shadow-warm">
+              <h1 className="font-display text-xl font-semibold text-foreground">No access to {area!.label}</h1>
+              <p className="mt-2 text-sm text-muted-foreground">
+                Your admin account does not have the Read scope for this area. Ask an owner to update your scopes in Settings.
+              </p>
+            </div>
+          ) : (
+            children
+          )}
         </div>
       </main>
     </div>

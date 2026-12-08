@@ -148,11 +148,15 @@ export async function POST(req: Request) {
         if (!tour) throw new Error("Invalid tour.");
 
         const slot = await tx.timeSlot.findFirst({
-          where: { id: p.timeSlotId, isActive: true },
+          where: { id: p.timeSlotId },
           include: { tourDate: true },
         });
         if (!slot || slot.tourDate.tourId !== tour.id) {
           throw new Error("Invalid time slot.");
+        }
+        // Paused dates, and paused or sold-out times, take no new bookings.
+        if (!slot.isActive || slot.soldOut || !slot.tourDate.isActive) {
+          throw new Error(`"${tour.title}" at ${slot.startTime} is no longer available.`);
         }
         if (p.cartItemId !== undefined) {
           // Claim the cart row inside the transaction; if the sweeper got it

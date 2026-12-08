@@ -52,7 +52,7 @@ export async function PATCH(
   let timeSlotId = item.timeSlotId;
   if (body.time_slot !== undefined) {
     const slot = await prisma.timeSlot.findFirst({
-      where: { id: Number(body.time_slot), isActive: true },
+      where: { id: Number(body.time_slot), isActive: true, soldOut: false, tourDate: { isActive: true } },
       include: { tourDate: true },
     });
     if (!slot || slot.tourDate.tourId !== item.tourId) {

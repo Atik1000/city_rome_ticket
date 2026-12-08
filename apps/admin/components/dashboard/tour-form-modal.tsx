@@ -266,6 +266,7 @@ export function TourFormModal({ open, onOpenChange, tour, onSaved }: TourFormMod
                 <div className="flex items-center gap-2 text-primary font-semibold">
                     <Icon size={18} />
                     <Label className="text-foreground">{label}</Label>
+                    <span className="text-xs font-normal text-muted-foreground">(optional)</span>
                 </div>
                 <div className="flex gap-2">
                     <Input
@@ -525,13 +526,13 @@ export function TourFormModal({ open, onOpenChange, tour, onSaved }: TourFormMod
                                 <Label className="text-lg font-bold flex items-center gap-2">
                                     <UserRound className="text-primary" size={20} />
                                     Contact Person
+                                    <span className="text-sm font-normal text-muted-foreground">(optional)</span>
                                 </Label>
                                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                                     <div className="space-y-2">
                                         <Label htmlFor="contact-name">Name</Label>
                                         <Input
                                             id="contact-name"
-                                            required
                                             placeholder="e.g. Marco Rossi"
                                             value={formData.contact_name}
                                             onChange={e => setFormData({ ...formData, contact_name: e.target.value })}
@@ -542,7 +543,6 @@ export function TourFormModal({ open, onOpenChange, tour, onSaved }: TourFormMod
                                         <Label htmlFor="contact-whatsapp">WhatsApp</Label>
                                         <Input
                                             id="contact-whatsapp"
-                                            required
                                             type="tel"
                                             pattern="^\+?[0-9\s().\-]{7,20}$"
                                             title="Phone number with country code, e.g. +39 333 123 4567"
@@ -556,7 +556,6 @@ export function TourFormModal({ open, onOpenChange, tour, onSaved }: TourFormMod
                                         <Label htmlFor="contact-email">Email</Label>
                                         <Input
                                             id="contact-email"
-                                            required
                                             type="email"
                                             placeholder="e.g. marco@iconicrometours.com"
                                             value={formData.contact_email}
