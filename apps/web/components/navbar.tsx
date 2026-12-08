@@ -83,7 +83,7 @@ export default function Navbar() {
   return (
     <>
       <motion.nav
-        initial={{ y: -72, opacity: 0 }}
+        initial={{ y: -92, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
         transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
         className={`sticky top-0 z-[100] w-full border-b transition-all duration-300 ${
@@ -94,7 +94,7 @@ export default function Navbar() {
       >
         {/* Top bar */}
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="flex min-h-[72px] items-center justify-between">
+          <div className="flex min-h-[80px] items-center sm:min-h-[92px] justify-between">
             {/* Logo */}
             <Logo />
 

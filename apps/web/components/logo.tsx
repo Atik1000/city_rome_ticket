@@ -22,7 +22,7 @@ export default function Logo({
         height={340}
         priority
         className={`h-auto object-contain transition-transform duration-300 group-hover:scale-[1.02] ${
-          tone === "light" ? "w-[200px] sm:w-[230px]" : "w-[150px] sm:w-[170px]"
+          tone === "light" ? "w-[200px] sm:w-[230px]" : "w-[170px] sm:w-[210px]"
         }`}
       />
     </Link>

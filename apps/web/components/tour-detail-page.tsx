@@ -1091,7 +1091,7 @@ export default function TourDetailPage({ tourId }: { tourId: number }) {
 
           {/* Right Column - Booking Panel */}
           <div className="lg:col-span-1">
-            <div className="bg-white border border-gold/30 rounded-2xl p-6 sticky top-24 shadow-warm-lg">
+            <div className="bg-white border border-gold/30 rounded-2xl p-6 sticky top-28 shadow-warm-lg">
               {/* Gold hairline across the top, like a fine receipt */}
               <div aria-hidden="true" className="absolute inset-x-0 top-0 h-1 rounded-t-2xl bg-gradient-to-r from-gold/0 via-gold to-gold/0" />
 
