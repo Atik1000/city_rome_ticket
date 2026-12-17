@@ -827,18 +827,6 @@ export function TourFormModal({ open, onOpenChange, tour, onSaved }: TourFormMod
 
                                     <div className="flex items-center justify-between p-3 bg-secondary/30 rounded-lg">
                                         <div className="space-y-0.5">
-                                            <Label>Skip the Line</Label>
-                                            <p className="text-xs text-muted-foreground">Priority entry, no queue</p>
-                                        </div>
-                                        <Switch
-                                            checked={formData.skip_the_line}
-                                            onCheckedChange={(v) => setFormData({ ...formData, skip_the_line: v })}
-                                            className='cursor-pointer'
-                                        />
-                                    </div>
-
-                                    <div className="flex items-center justify-between p-3 bg-secondary/30 rounded-lg">
-                                        <div className="space-y-0.5">
                                             <Label>Free cancellation within 24 hours</Label>
                                             <p className="text-xs text-muted-foreground">Allow a full refund</p>
                                         </div>
@@ -942,7 +930,7 @@ export function TourFormModal({ open, onOpenChange, tour, onSaved }: TourFormMod
                                         label="Highlights"
                                         items={highlights}
                                         setter={setHighlights}
-                                        placeholder="e.g. Skip-the-line access"
+                                        placeholder="e.g. Licensed local guide"
                                         icon={CheckCircle2}
                                     />
                                     <ArrayField

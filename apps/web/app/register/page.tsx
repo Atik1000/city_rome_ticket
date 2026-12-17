@@ -149,7 +149,7 @@ export default function RegisterPage() {
         <AuthShell
             eyebrow="Iconic Rome Tickets"
             title="Create an account"
-            subtitle="Join us to book skip-the-line tours across Rome"
+            subtitle="Join us to book tours across Rome"
         >
             <Suspense fallback={null}>
                 <RegisterForm />

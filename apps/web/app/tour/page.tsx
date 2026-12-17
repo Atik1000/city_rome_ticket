@@ -177,7 +177,7 @@ function ToursContent() {
                         </h1>
                         {!initialSearch && (
                             <p className="text-muted-foreground text-base sm:text-lg max-w-[58ch]">
-                                Skip-the-line entry, expert guides, instant tickets — choose your next adventure.
+                                Expert guides and instant tickets — choose your next adventure.
                             </p>
                         )}
                     </div>

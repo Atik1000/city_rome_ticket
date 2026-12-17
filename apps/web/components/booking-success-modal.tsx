@@ -134,7 +134,7 @@ export function BookingSuccessModal({ open, onClose, bookingId, totalPrice, tour
                             Booking confirmed!
                         </DialogTitle>
                         <DialogDescription className="mx-auto mt-4 max-w-md text-lg leading-relaxed text-ink/75 sm:text-xl">
-                            Grazie! Your reservation is secured. Your skip-the-line tickets are on
+                            Grazie! Your reservation is secured. Your tickets are on
                             their way.
                         </DialogDescription>
                     </motion.div>
