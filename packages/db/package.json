@@ -10,6 +10,7 @@
     "./serialize": "./src/serialize.ts",
     "./inventory": "./src/inventory.ts",
     "./company": "./src/company.ts",
+    "./site-images": "./src/site-images.ts",
     "./permissions": "./src/permissions.ts",
     "./status-log": "./src/status-log.ts"
   },

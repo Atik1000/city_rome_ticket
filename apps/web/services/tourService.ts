@@ -42,6 +42,8 @@ export interface TourPlan {
     skip_the_line: boolean;
     free_cancellation: boolean;
     pickup_included: boolean;
+    /** "live" = live guide in English (default), "audio" = audio guide. */
+    guide_type?: "live" | "audio";
     highlights: string[];
     full_description: string | null;
     includes: string[];

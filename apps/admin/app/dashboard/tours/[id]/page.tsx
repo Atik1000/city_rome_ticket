@@ -13,14 +13,15 @@ import { PageLoader } from '@/components/dashboard/page-loader'
 import { StatusBadge } from '@/components/dashboard/status-badge'
 import { EmptyState } from '@/components/dashboard/empty-state'
 import { AlertModalHeader } from '@/components/dashboard/modal-header'
-import { getTourPlanDetail, deleteTourPlan, updateTourDate, apiErrorMessage, TourPlan } from '@/app/lib/api'
+import { getTourPlanDetail, deleteTourPlan, updateTourDate, deleteTourDateById, apiErrorMessage, TourPlan } from '@/app/lib/api'
 import { useAuth } from '@/app/contexts/auth-context'
 import { BulkDatesModal } from '@/components/dashboard/bulk-dates-modal'
 import { PauseCircle, PlayCircle, CalendarRange } from 'lucide-react'
 import { getCookie } from '@/app/lib/cookies'
 import { DateModal } from '@/components/dashboard/date-modal'
 import { TourFormModal } from '@/components/dashboard/tour-form-modal'
-import { fetchTourDates } from '@/app/lib/redux/tour-date-slice'
+import { fetchTourDates, removeDate } from '@/app/lib/redux/tour-date-slice'
+import { ConfirmDeleteDialog } from '@/components/dashboard/confirm-delete-dialog'
 import { RootState, AppDispatch } from '@/app/lib/redux/store'
 import {
   AlertDialog,
@@ -47,6 +48,15 @@ export default function TourDetailsPage() {
   const [bulkModalOpen, setBulkModalOpen] = useState(false)
   const [pausingDateId, setPausingDateId] = useState<number | null>(null)
   const [dateError, setDateError] = useState<string | null>(null)
+  const [dateToDelete, setDateToDelete] = useState<{ id: number; date: string } | null>(null)
+
+  // Delete a date in place: it leaves the list at once, with no page reload.
+  const confirmDeleteDate = async () => {
+    if (!authToken || !dateToDelete) return
+    await deleteTourDateById(authToken, tourId, dateToDelete.id)
+    dispatch(removeDate(dateToDelete.id))
+    setDateToDelete(null)
+  }
 
   // Pause a date to stop taking bookings on it, or resume it.
   const toggleDatePaused = async (date: { id: number; is_active: boolean }) => {
@@ -80,9 +90,10 @@ export default function TourDetailsPage() {
     type: 'success'
   })
 
-  const fetchTourDetail = useCallback(async () => {
+  // A silent refresh (after a save) keeps the page on screen instead of the full loader.
+  const fetchTourDetail = useCallback(async (silent = false) => {
     try {
-      setIsLoading(true)
+      if (!silent) setIsLoading(true)
       const token = getCookie('access_token')
       if (token && tourId) {
         const data = await getTourPlanDetail(token, tourId)
@@ -245,6 +256,11 @@ export default function TourDetailsPage() {
               {tour.skip_the_line && (
                 <StatusBadge status="skip the line" tone="info" />
               )}
+              <StatusBadge
+                status={tour.guide_type === 'audio' ? 'audio guide' : 'guide english'}
+                label={tour.guide_type === 'audio' ? 'Audio guide' : 'Guide: English'}
+                tone="info"
+              />
               {tour.free_cancellation && (
                 <StatusBadge status="free cancellation" label="free cancellation within 24 hours" tone="success" />
               )}
@@ -480,21 +496,24 @@ export default function TourDetailsPage() {
                         <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary ring-1 ring-gold/25">
                           <CalendarDays size={15} />
                         </span>
-                        <span className="text-sm font-semibold text-foreground group-hover:text-primary transition-colors">
-                          {new Date(date.date).toLocaleDateString('en-GB', {
-                            day: '2-digit',
-                            month: 'short',
-                            year: 'numeric',
-                          })}
+                        {/* Date on one line, slot count under it: nothing overlaps on a phone. */}
+                        <span className="min-w-0">
+                          <span className="block whitespace-nowrap text-sm font-semibold text-foreground group-hover:text-primary transition-colors">
+                            {new Date(date.date).toLocaleDateString('en-GB', {
+                              day: '2-digit',
+                              month: 'short',
+                              year: 'numeric',
+                            })}
+                          </span>
+                          {typeof date.time_count === 'number' && (
+                            <span className="block whitespace-nowrap text-xs text-muted-foreground">
+                              {date.time_count} time slot{date.time_count !== 1 ? 's' : ''}
+                            </span>
+                          )}
                         </span>
                       </div>
-                      <div className="flex items-center gap-2">
+                      <div className="flex shrink-0 items-center gap-2">
                         {!date.is_active && <StatusBadge status="paused" tone="warning" />}
-                        {typeof date.time_count === 'number' && (
-                          <span className="text-xs text-muted-foreground whitespace-nowrap">
-                            {date.time_count} time slot{date.time_count !== 1 ? 's' : ''}
-                          </span>
-                        )}
                         <ChevronRight size={16} className="text-muted-foreground/60 group-hover:text-primary transition-colors" aria-hidden="true" />
                       </div>
                     </div>
@@ -515,7 +534,19 @@ export default function TourDetailsPage() {
                       ) : (
                         <PlayCircle size={15} />
                       )}
-                      {date.is_active ? 'Pause' : 'Resume'}
+                      <span className="hidden sm:inline">{date.is_active ? 'Pause' : 'Resume'}</span>
+                    </Button>
+                  )}
+                  {can('tours', 'delete') && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setDateToDelete({ id: date.id, date: date.date })}
+                      aria-label={`Delete ${date.date}`}
+                      className="h-auto shrink-0 cursor-pointer border-destructive/25 bg-card text-destructive hover:bg-destructive/10 hover:text-destructive"
+                    >
+                      <Trash2 size={15} />
+                      <span className="hidden sm:inline">Delete</span>
                     </Button>
                   )}
                   </div>
@@ -537,7 +568,7 @@ export default function TourDetailsPage() {
         open={editModalOpen}
         onOpenChange={setEditModalOpen}
         tour={tour}
-        onSaved={fetchTourDetail}
+        onSaved={() => fetchTourDetail(true)}
       />
 
       <BulkDatesModal
@@ -559,6 +590,16 @@ export default function TourDetailsPage() {
           id: d.id.toString()
         }))}
         tourId={parseInt(tourId)}
+      />
+
+      <ConfirmDeleteDialog
+        open={dateToDelete !== null}
+        onOpenChange={(open) => { if (!open) setDateToDelete(null) }}
+        title={`Delete ${dateToDelete ? new Date(dateToDelete.date).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : 'this date'}?`}
+        description="The date and all of its time slots will be removed. Dates with bookings cannot be deleted; pause them instead."
+        confirmLabel="Delete Date"
+        onConfirm={confirmDeleteDate}
+        errorFallback="Failed to delete this date."
       />
 
       {/* Delete Confirmation Modal */}

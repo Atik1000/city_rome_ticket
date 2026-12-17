@@ -68,9 +68,10 @@ export default function BlogsPage() {
     type: 'success'
   })
 
-  const fetchBlogs = useCallback(async () => {
+  // A silent refresh keeps the list on screen (no spinner) after a change.
+  const fetchBlogs = useCallback(async (silent = false) => {
     try {
-      setIsLoading(true)
+      if (!silent) setIsLoading(true)
       const token = getCookie('access_token')
       if (token) {
         const response = await getBlogs(token, currentPage, search)
@@ -136,17 +137,13 @@ export default function BlogsPage() {
 
       await deleteBlog(token, blogToDelete.id)
 
-      setAlertConfig({
-        show: true,
-        title: 'Success',
-        message: 'Blog post deleted successfully.',
-        type: 'success'
-      })
-
+      // Remove it in place; no reload or success pop-up needed.
+      setBlogs(prev => prev.filter(b => b.id !== blogToDelete.id))
+      setTotalCount(prev => Math.max(0, prev - 1))
       if (blogs.length === 1 && currentPage > 1) {
         setCurrentPage(currentPage - 1)
       } else {
-        fetchBlogs()
+        fetchBlogs(true)
       }
     } catch (err) {
       console.error('Deletion error:', err)
@@ -374,7 +371,7 @@ export default function BlogsPage() {
         open={isFormOpen}
         onOpenChange={setIsFormOpen}
         blog={editingBlog}
-        onSaved={fetchBlogs}
+        onSaved={() => fetchBlogs(true)}
       />
 
       {/* Delete Confirmation */}

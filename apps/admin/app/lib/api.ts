@@ -111,6 +111,8 @@ export interface TourPlan {
     skip_the_line: boolean;
     free_cancellation: boolean;
     pickup_included: boolean;
+    /** "live" = live guide in English (default), "audio" = audio guide. */
+    guide_type?: "live" | "audio";
     highlights: string[];
     full_description: string | null;
     includes: string[];
@@ -1214,6 +1216,10 @@ export const getContactRequest = (token: string, id: number | string) =>
 export const deleteContactRequest = (token: string, id: number | string) =>
     request<void>(token, `/tour/contacts/${id}`, "DELETE");
 
+/** Delete a tour date and its time slots (refused while bookings use them). */
+export const deleteTourDateById = (token: string, tourId: number | string, dateId: number | string) =>
+    request<void>(token, `/tour/plan/date/${tourId}/${dateId}`, "DELETE");
+
 /** Pause (is_active: false) or resume a tour date. */
 export const updateTourDate = (token: string, tourId: number | string, dateId: number | string, data: { is_active: boolean }) =>
     request<TourDate>(token, `/tour/plan/date/${tourId}/${dateId}`, "PATCH", data);
@@ -1244,3 +1250,29 @@ export interface BulkDatesResult {
 /** Create a range of dates, the same start times on each, and their ticket inventory. */
 export const bulkCreateTourDates = (token: string, tourId: number | string, data: BulkDatesPayload) =>
     request<BulkDatesResult>(token, `/tour/plan/date/${tourId}/bulk`, "POST", data);
+
+/** Homepage hero and CTA background images ("" = the website's built-in default). */
+export interface SiteImages {
+    hero_image: string;
+    cta_image: string;
+}
+
+export const getSiteImages = (token: string) =>
+    request<SiteImages>(token, "/settings/site-images", "GET");
+
+export const updateSiteImages = (token: string, data: Partial<SiteImages>) =>
+    request<SiteImages>(token, "/settings/site-images", "PUT", data);
+
+/** Upload an image for the hero or CTA section; returns its path to save. */
+export const uploadSiteImage = async (token: string, file: File): Promise<{ file: string }> => {
+    const formData = new FormData();
+    formData.append("file", file);
+    const response = await fetch(`${API_BASE_URL}/settings/site-images/upload`, {
+        method: "POST",
+        headers: { "Authorization": `Bearer ${token}` },
+        body: formData,
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw data;
+    return data as { file: string };
+};

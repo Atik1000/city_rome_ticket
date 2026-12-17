@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireAdmin } from "@iconic/db/auth";
-import type { User, Prisma } from "@iconic/db";
+import { prisma, type User, type Prisma } from "@iconic/db";
 import { can, hasFullAccess, type ScopeTopic, type ScopeAction } from "@iconic/db/permissions";
 
 export function unauthorized() {
@@ -128,6 +128,7 @@ export function tourDataFromPayload(p: Record<string, unknown>) {
     set("freeCancellation", p.free_cancellation);
   if (typeof p.pickup_included === "boolean")
     set("pickupIncluded", p.pickup_included);
+  if (p.guide_type === "live" || p.guide_type === "audio") set("guideType", p.guide_type);
 
   set("highlights", arr(p.highlights));
   set("includes", arr(p.includes));
@@ -153,9 +154,24 @@ export function tourDataFromPayload(p: Record<string, unknown>) {
 }
 
 export const tourInclude = {
-  images: true,
+  images: { orderBy: { sortOrder: "asc" } },
   locations: true,
 } as const;
+
+/** Image ids from a tour payload, in the order the admin arranged them. */
+export function imageIdsFromPayload(p: Record<string, unknown>): number[] | null {
+  if (!Array.isArray(p.image_ids)) return null;
+  return [...new Set(p.image_ids.map(Number).filter(Number.isFinite))];
+}
+
+/** Store the admin's image order; the first image is the primary picture. */
+export async function saveImageOrder(tourId: number, imageIds: number[]) {
+  await prisma.$transaction(
+    imageIds.map((id, index) =>
+      prisma.tourImage.updateMany({ where: { id, tourId }, data: { sortOrder: index } })
+    )
+  );
+}
 
 export const bookingInclude = {
   items: {
@@ -221,7 +237,7 @@ export function tourPayloadErrors(p: Record<string, unknown>, creating: boolean)
     if (v === undefined || v === null || v === "") return null;
     const n = Number(v);
     if (!Number.isFinite(n) || n <= 0 || n > 240) {
-      errors[k] = ["Enter the duration in hours, e.g. 2 or 2.5."];
+      errors[k] = ["Enter a duration between 1 minute and 240 hours."];
       return null;
     }
     return n;
@@ -239,4 +255,51 @@ export function tourPayloadErrors(p: Record<string, unknown>, creating: boolean)
     }
   }
   return errors;
+}
+
+const toMinutes = (hhmm: string) => {
+  const [h, m] = hhmm.split(":").map(Number);
+  return h * 60 + m;
+};
+
+/**
+ * The first slot on the same date whose time overlaps [start, end). A slot
+ * without an end time is a single start time; it clashes with a slot that
+ * starts at the same time or runs through it.
+ */
+export async function findOverlappingSlot(
+  tourDateId: number,
+  startTime: string,
+  endTime: string | null,
+  excludeId?: number
+) {
+  const slots = await prisma.timeSlot.findMany({
+    where: { tourDateId, ...(excludeId ? { id: { not: excludeId } } : {}) },
+  });
+  const aStart = toMinutes(startTime);
+  const aEnd = endTime ? toMinutes(endTime) : aStart;
+  return (
+    slots.find((s) => {
+      const bStart = toMinutes(s.startTime);
+      const bEnd = s.endTime ? toMinutes(s.endTime) : bStart;
+      if (aStart === bStart) return true;
+      return aStart < Math.max(bEnd, bStart + 1) && bStart < Math.max(aEnd, aStart + 1);
+    }) ?? null
+  );
+}
+
+/** Field errors for a slot's times, or null when they are valid. */
+export function slotTimeErrors(startTime: string, endTime: string | null) {
+  if (endTime && !/^\d{2}:\d{2}$/.test(endTime)) {
+    return { end_time: ["Enter a valid time in HH:MM format."] };
+  }
+  if (endTime && toMinutes(endTime) <= toMinutes(startTime)) {
+    return { end_time: ["End time must be after the start time."] };
+  }
+  return null;
+}
+
+export function overlapMessage(slot: { startTime: string; endTime: string | null }) {
+  const range = slot.endTime ? `${slot.startTime}–${slot.endTime}` : slot.startTime;
+  return { detail: `This time overlaps the existing ${range} slot on this date.` };
 }

@@ -13,7 +13,9 @@ export async function GET(req: Request) {
   if (!user) return deny;
 
   const page = pageParam(req);
-  const where = { role: { in: STAFF_ROLES } };
+  // The super admin (full-access owner accounts) is never listed: only the
+  // scoped admins it manages appear in Admin Management.
+  const where = { role: { in: STAFF_ROLES }, scopes: { not: null } };
   const [count, users] = await Promise.all([
     prisma.user.count({ where }),
     prisma.user.findMany({

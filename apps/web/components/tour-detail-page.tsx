@@ -27,7 +27,8 @@ import {
   Zap,
   MapPin,
   Phone,
-  Mail
+  Mail,
+  Headphones
 } from "lucide-react"
 import Link from "next/link"
 import {
@@ -764,6 +765,14 @@ export default function TourDetailPage({ tourId }: { tourId: number }) {
                 Skip the line
               </div>
             )}
+
+            <div className="inline-flex items-center gap-1.5 bg-cream border border-gold/50 text-ink px-3 py-1 rounded-full font-semibold text-xs uppercase tracking-[0.12em]">
+              {tour.guide_type === "audio" ? (
+                <><Headphones size={12} className="text-gold" /> Audio guide</>
+              ) : (
+                <><Users size={12} className="text-gold" /> Guide: English</>
+              )}
+            </div>
 
             {tour.free_cancellation && (
               <div className="inline-flex items-center gap-1.5 bg-cream border border-gold/50 text-ink px-3 py-1 rounded-full font-semibold text-xs uppercase tracking-[0.12em]">

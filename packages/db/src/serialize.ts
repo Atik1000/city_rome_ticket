@@ -26,9 +26,16 @@ const parseArr = (s: string): string[] => {
   }
 };
 
-const hoursText = (n: number) => String(Math.round(n * 100) / 100);
+/** 2.5 -> "2h 30m", 2 -> "2h", 0.75 -> "45m". */
+export function formatHoursMinutes(hours: number): string {
+  const total = Math.round(hours * 60);
+  const h = Math.floor(total / 60);
+  const m = total % 60;
+  if (h && m) return `${h}h ${m}m`;
+  return h ? `${h}h` : `${m}m`;
+}
 
-/** "2 - 3 hours", "1 hour", or null when the tour has no duration set. */
+/** "2h - 2h 30m", "1h 30m", or null when the tour has no duration set. */
 export function formatDurationHours(
   min: number | null | undefined,
   max: number | null | undefined
@@ -36,12 +43,12 @@ export function formatDurationHours(
   const lo = min ?? max;
   const hi = max ?? min;
   if (lo == null || hi == null) return null;
-  if (lo === hi) return `${hoursText(lo)} ${lo === 1 ? "hour" : "hours"}`;
-  return `${hoursText(Math.min(lo, hi))} - ${hoursText(Math.max(lo, hi))} hours`;
+  if (lo === hi) return formatHoursMinutes(lo);
+  return `${formatHoursMinutes(Math.min(lo, hi))} - ${formatHoursMinutes(Math.max(lo, hi))}`;
 }
 
 export function serializeImage(i: TourImage) {
-  return { id: i.id, file: i.file, status: i.status };
+  return { id: i.id, file: i.file, status: i.status, sort_order: i.sortOrder };
 }
 
 export function serializeLocation(l: Location) {
@@ -59,7 +66,10 @@ export function serializeTour(
   return {
     id: t.id,
     locations: (t.locations ?? []).map(serializeLocation),
-    images: (t.images ?? []).map(serializeImage),
+    // The first image is the tour's primary (cover) picture.
+    images: [...(t.images ?? [])]
+      .sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id)
+      .map(serializeImage),
     title: t.title,
     description: t.description,
     max_adults: t.maxAdults,
@@ -85,6 +95,7 @@ export function serializeTour(
     skip_the_line: t.skipTheLine,
     free_cancellation: t.freeCancellation,
     pickup_included: t.pickupIncluded,
+    guide_type: t.guideType === "audio" ? "audio" : "live",
     highlights: parseArr(t.highlights),
     full_description: t.fullDescription,
     includes: parseArr(t.includes),

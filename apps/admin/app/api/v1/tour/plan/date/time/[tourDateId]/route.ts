@@ -2,7 +2,14 @@ import { NextResponse } from "next/server";
 import { prisma } from "@iconic/db";
 import { serializeTimeSlot, paginated } from "@iconic/db/serialize";
 import { refreshCartHolds } from "@iconic/db/inventory";
-import { guard, badRequest, notFound } from "../../../../../_lib/helpers";
+import {
+  guard,
+  badRequest,
+  notFound,
+  findOverlappingSlot,
+  slotTimeErrors,
+  overlapMessage,
+} from "../../../../../_lib/helpers";
 
 type Ctx = { params: Promise<{ tourDateId: string }> };
 
@@ -48,6 +55,15 @@ export async function POST(req: Request, { params }: Ctx) {
     return badRequest({ start_time: ["Enter a valid time in HH:MM format."] });
   }
 
+  const endTime =
+    typeof payload.end_time === "string" && payload.end_time.trim()
+      ? payload.end_time.trim().slice(0, 5)
+      : null;
+  const timeErrors = slotTimeErrors(startTime.slice(0, 5), endTime);
+  if (timeErrors) return badRequest(timeErrors);
+  const clash = await findOverlappingSlot(tourDate.id, startTime.slice(0, 5), endTime);
+  if (clash) return badRequest(overlapMessage(clash));
+
   const int = (v: unknown) => {
     const n = Number(v);
     return Number.isFinite(n) ? Math.max(0, Math.trunc(n)) : 0;
@@ -57,7 +73,7 @@ export async function POST(req: Request, { params }: Ctx) {
     data: {
       tourDateId: tourDate.id,
       startTime: startTime.slice(0, 5),
-      endTime: typeof payload.end_time === "string" ? payload.end_time : null,
+      endTime,
       availableAdults: int(payload.available_adults),
       availableChildren: int(payload.available_children),
       availableInfants: int(payload.available_infants),

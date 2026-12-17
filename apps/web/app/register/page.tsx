@@ -7,6 +7,7 @@ import { Loader2 } from "lucide-react"
 import { toast } from "sonner"
 import { registerUser } from "@/services/authService"
 import { AuthShell } from "@/components/auth/auth-shell"
+import { PasswordInput } from "@/components/auth/password-input"
 import { WhatsAppInput } from "@/components/whatsapp-input"
 
 const inputClass =
@@ -109,10 +110,9 @@ function RegisterForm() {
 
                 <div className="space-y-1.5">
                     <label htmlFor="password" className="text-sm font-medium text-ink">Password</label>
-                    <input
+                    <PasswordInput
                         id="password"
                         name="password"
-                        type="password"
                         required
                         autoComplete="new-password"
                         value={formData.password}

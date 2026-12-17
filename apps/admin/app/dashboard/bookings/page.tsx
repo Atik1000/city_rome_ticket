@@ -109,7 +109,8 @@ export default function BookingsPage() {
     fetchBookings(currentPage, search, activeDateFrom, activeDateTo)
   }
 
-  if (loading) {
+  // Full-page loader only on first load; later refreshes keep the table on screen.
+  if (loading && bookings.length === 0) {
     return <PageLoader label="Loading bookings" className="min-h-screen" />
   }
 
@@ -167,21 +168,21 @@ export default function BookingsPage() {
             aria-hidden="true"
           />
 
-          <div className="flex items-center gap-2">
+          <div className="flex min-w-0 items-center gap-2">
             <Input
               type="date"
               value={dateFrom}
               onChange={(e) => setDateFrom(e.target.value)}
-              className="h-10 border-border bg-background/60 w-full sm:w-40"
+              className="h-10 min-w-0 flex-1 border-border bg-background/60 sm:w-40 sm:flex-none"
               aria-label="From date"
               title="From Date"
             />
-            <span className="text-xs text-muted-foreground">to</span>
+            <span className="shrink-0 text-xs text-muted-foreground">to</span>
             <Input
               type="date"
               value={dateTo}
               onChange={(e) => setDateTo(e.target.value)}
-              className="h-10 border-border bg-background/60 w-full sm:w-40"
+              className="h-10 min-w-0 flex-1 border-border bg-background/60 sm:w-40 sm:flex-none"
               aria-label="To date"
               title="To Date"
             />

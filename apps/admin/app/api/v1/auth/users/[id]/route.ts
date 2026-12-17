@@ -7,13 +7,17 @@ import { guard, badRequest, notFound } from "../../../_lib/helpers";
 
 type Ctx = { params: Promise<{ id: string }> };
 
-/** The frontend addresses users by numeric id, api.ts docs also allow email. */
+/**
+ * The frontend addresses users by numeric id, api.ts docs also allow email.
+ * Super admin (full-access) accounts are invisible here, like in the list:
+ * they cannot be read, edited or deleted through Admin Management.
+ */
 async function findUser(id: string) {
   const decoded = decodeURIComponent(id);
-  if (/^\d+$/.test(decoded)) {
-    return prisma.user.findUnique({ where: { id: Number(decoded) } });
-  }
-  return prisma.user.findUnique({ where: { email: decoded.toLowerCase() } });
+  const found = /^\d+$/.test(decoded)
+    ? await prisma.user.findUnique({ where: { id: Number(decoded) } })
+    : await prisma.user.findUnique({ where: { email: decoded.toLowerCase() } });
+  return found && !hasFullAccess(found) ? found : null;
 }
 
 export async function GET(req: Request, { params }: Ctx) {

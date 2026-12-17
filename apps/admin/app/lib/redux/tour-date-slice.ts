@@ -112,6 +112,10 @@ const tourDateSlice = createSlice({
         resetStatus: (state) => {
             state.success = false
             state.error = null
+        },
+        /** Drop a deleted date from the list right away, without a reload. */
+        removeDate: (state, action: PayloadAction<number>) => {
+            state.dates = state.dates.filter((d) => d.id !== action.payload)
         }
     },
     extraReducers: (builder) => {
@@ -148,8 +152,9 @@ const tourDateSlice = createSlice({
                 state.isLoading = true
                 state.error = null
             })
-            .addCase(deleteTourDate.fulfilled, (state) => {
+            .addCase(deleteTourDate.fulfilled, (state, action) => {
                 state.isLoading = false
+                state.dates = state.dates.filter((d) => d.id !== action.payload)
             })
             .addCase(deleteTourDate.rejected, (state, action) => {
                 state.isLoading = false
@@ -158,5 +163,5 @@ const tourDateSlice = createSlice({
     },
 })
 
-export const { resetStatus } = tourDateSlice.actions
+export const { resetStatus, removeDate } = tourDateSlice.actions
 export default tourDateSlice.reducer

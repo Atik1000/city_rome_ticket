@@ -8,6 +8,8 @@ import { guard,
   tourDataFromPayload,
   tourPayloadErrors,
   tourInclude,
+  imageIdsFromPayload,
+  saveImageOrder,
 } from "../../_lib/helpers";
 
 const PAGE_SIZE = 100;
@@ -46,14 +48,12 @@ export async function POST(req: Request) {
   if (Object.keys(errors).length) return badRequest(errors);
 
   const data = tourDataFromPayload(payload);
-  const imageIds = Array.isArray(payload.image_ids)
-    ? (payload.image_ids as number[]).map(Number).filter(Number.isFinite)
-    : [];
+  const imageIds = imageIdsFromPayload(payload) ?? [];
   const locationIds = Array.isArray(payload.location_ids)
     ? (payload.location_ids as number[]).map(Number).filter(Number.isFinite)
     : [];
 
-  const tour = await prisma.tour.create({
+  const created = await prisma.tour.create({
     data: {
       ...(data as object),
       title: String(payload.title),
@@ -61,6 +61,10 @@ export async function POST(req: Request) {
       images: { connect: imageIds.map((id) => ({ id })) },
       locations: { connect: locationIds.map((id) => ({ id })) },
     },
+  });
+  await saveImageOrder(created.id, imageIds);
+  const tour = await prisma.tour.findUniqueOrThrow({
+    where: { id: created.id },
     include: tourInclude,
   });
 

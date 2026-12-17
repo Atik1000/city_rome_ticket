@@ -7,6 +7,7 @@ import { Loader2 } from "lucide-react"
 import { toast } from "sonner"
 import { loginUser, setTokens } from "@/services/authService"
 import { AuthShell } from "@/components/auth/auth-shell"
+import { PasswordInput } from "@/components/auth/password-input"
 
 function LoginForm() {
     const searchParams = useSearchParams()
@@ -58,10 +59,9 @@ function LoginForm() {
 
                 <div className="space-y-1.5">
                     <label htmlFor="password" className="text-sm font-medium text-ink">Password</label>
-                    <input
+                    <PasswordInput
                         id="password"
                         name="password"
-                        type="password"
                         required
                         autoComplete="current-password"
                         value={formData.password}

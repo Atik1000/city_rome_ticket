@@ -58,9 +58,12 @@ model Tour {
   studentEuAgeMin Int   @default(18)
   studentEuAgeMax Int   @default(25)
 
-  skipTheLine      Boolean @default(true)
+  // Off by default: only tours that really skip the queue show the badge.
+  skipTheLine      Boolean @default(false)
   freeCancellation Boolean @default(true)
   pickupIncluded   Boolean @default(false)
+  // "live" = live guide in English (default) | "audio" = audio guide.
+  guideType        String  @default("live")
 
   // JSON-encoded string arrays (SQLite has no native arrays)
   highlights      String @default("[]")

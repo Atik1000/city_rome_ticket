@@ -74,9 +74,10 @@ export default function NoticesPage() {
     type: 'success'
   })
 
-  const fetchNotices = useCallback(async () => {
+  // A silent refresh keeps the list on screen (no spinner) after a change.
+  const fetchNotices = useCallback(async (silent = false) => {
     try {
-      setIsLoading(true)
+      if (!silent) setIsLoading(true)
       const token = getCookie('access_token')
       if (token) {
         const response = await getNotices(token)
@@ -118,7 +119,7 @@ export default function NoticesPage() {
         type: 'success'
       })
 
-      fetchNotices()
+      fetchNotices(true)
     } catch (err) {
       console.error('Activation error:', err)
       setAlertConfig({
@@ -141,17 +142,12 @@ export default function NoticesPage() {
 
       await deleteNotice(token, noticeToDelete.id.toString())
 
-      setAlertConfig({
-        show: true,
-        title: 'Success',
-        message: 'Notice deleted successfully.',
-        type: 'success'
-      })
-
+      // Remove it in place; no reload or success pop-up needed.
+      setNotices(prev => prev.filter(n => n.id !== noticeToDelete.id))
       if (activeNoticeId === noticeToDelete.id) {
         setActiveNoticeId(null)
       }
-      fetchNotices()
+      fetchNotices(true)
     } catch (err) {
       console.error('Deletion error:', err)
       setAlertConfig({
@@ -209,7 +205,7 @@ export default function NoticesPage() {
       })
 
       setIsEditModalOpen(false)
-      fetchNotices()
+      fetchNotices(true)
     } catch (err: any) {
       console.error('Update error:', err)
       let errorMessage = 'Failed to update notice.'
@@ -417,7 +413,7 @@ export default function NoticesPage() {
       <NoticeFormModal
         open={isCreateModalOpen}
         onOpenChange={setIsCreateModalOpen}
-        onSaved={fetchNotices}
+        onSaved={() => fetchNotices(true)}
       />
 
       {/* Edit Modal */}

@@ -1,7 +1,14 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@iconic/db";
 import { serializeTimeSlot } from "@iconic/db/serialize";
-import { guard, badRequest, notFound } from "../../../../../../_lib/helpers";
+import {
+  guard,
+  badRequest,
+  notFound,
+  findOverlappingSlot,
+  slotTimeErrors,
+  overlapMessage,
+} from "../../../../../../_lib/helpers";
 
 type Ctx = { params: Promise<{ tourDateId: string; timeId: string }> };
 
@@ -32,7 +39,20 @@ export async function PATCH(req: Request, { params }: Ctx) {
     data.startTime = payload.start_time.slice(0, 5);
   }
   if ("end_time" in payload) {
-    data.endTime = typeof payload.end_time === "string" ? payload.end_time : null;
+    data.endTime =
+      typeof payload.end_time === "string" && payload.end_time.trim()
+        ? payload.end_time.trim().slice(0, 5)
+        : null;
+  }
+  // Check times only when they change, so slots that already overlapped
+  // before this rule existed can still have their tickets edited.
+  const start = (data.startTime as string | undefined) ?? slot.startTime;
+  const end = "endTime" in data ? (data.endTime as string | null) : slot.endTime;
+  if (start !== slot.startTime || end !== slot.endTime) {
+    const timeErrors = slotTimeErrors(start, end);
+    if (timeErrors) return badRequest(timeErrors);
+    const clash = await findOverlappingSlot(slot.tourDateId, start, end, slot.id);
+    if (clash) return badRequest(overlapMessage(clash));
   }
   const int = (v: unknown) => {
     const n = Number(v);

@@ -7,6 +7,8 @@ import { guard,
   tourDataFromPayload,
   tourPayloadErrors,
   tourInclude,
+  imageIdsFromPayload,
+  saveImageOrder,
 } from "../../../_lib/helpers";
 
 type Ctx = { params: Promise<{ id: string }> };
@@ -39,14 +41,8 @@ export async function PATCH(req: Request, { params }: Ctx) {
   if (Object.keys(errors).length) return badRequest(errors);
 
   const data = tourDataFromPayload(payload);
-  if (Array.isArray(payload.image_ids)) {
-    data.images = {
-      set: (payload.image_ids as number[])
-        .map(Number)
-        .filter(Number.isFinite)
-        .map((imgId) => ({ id: imgId })),
-    };
-  }
+  const imageIds = imageIdsFromPayload(payload);
+  if (imageIds) data.images = { set: imageIds.map((imgId) => ({ id: imgId })) };
   if (Array.isArray(payload.location_ids)) {
     data.locations = {
       set: (payload.location_ids as number[])
@@ -56,9 +52,10 @@ export async function PATCH(req: Request, { params }: Ctx) {
     };
   }
 
-  const tour = await prisma.tour.update({
+  await prisma.tour.update({ where: { id: existing.id }, data });
+  if (imageIds) await saveImageOrder(existing.id, imageIds);
+  const tour = await prisma.tour.findUniqueOrThrow({
     where: { id: existing.id },
-    data,
     include: tourInclude,
   });
   return NextResponse.json(serializeTour(tour));

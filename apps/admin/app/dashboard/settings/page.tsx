@@ -24,6 +24,7 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Plus, Edit, Trash2, Users } from 'lucide-react'
 import { CompanyInfoCard } from '@/components/dashboard/company-info-card'
+import { SiteImagesCard } from '@/components/dashboard/site-images-card'
 import { UserFormModal } from '@/components/dashboard/user-form-modal'
 import { PageHeader } from '@/components/dashboard/page-header'
 import { PageLoader } from '@/components/dashboard/page-loader'
@@ -131,6 +132,8 @@ export default function SettingsPage() {
       {/* Company Info: contact details and social links shown on the website */}
       <CompanyInfoCard token={token} />
 
+      <SiteImagesCard token={token} />
+
       {/* Users Table - Responsive */}
       <Card className="border-border/80 overflow-hidden shadow-warm p-0 gap-0">
         <div className="p-4 sm:p-5 border-b border-border/70 bg-warm-wash flex items-center gap-2">
@@ -139,7 +142,7 @@ export default function SettingsPage() {
         </div>
 
         <div className="overflow-x-auto">
-          {loading ? (
+          {loading && users.length === 0 ? (
             <PageLoader label="Loading users" className="min-h-[200px] p-12" />
           ) : (
             <Table>

@@ -1,12 +1,9 @@
 "use client"
 
 import { useEffect, useState, useRef } from "react"
-import { Search, CalendarDays, ChevronDown, ArrowRight } from "lucide-react"
+import { Search } from "lucide-react"
 import { useRouter } from "next/navigation"
-import { format } from "date-fns"
 import { API_BASE_URL } from "@/services/authService";
-import { Calendar } from "@/components/ui/calendar"
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 
 interface TourSuggestion {
   id: number
@@ -19,10 +16,9 @@ interface TourSuggestion {
 
 const heroImage = { src: "/images/carousel1.jpg", alt: "Ancient Roman columns" }
 
-export default function HeroCarousel() {
+/** `image` is the hero background chosen in the admin; the default photo otherwise. */
+export default function HeroCarousel({ image }: { image?: string } = {}) {
   const [searchQuery, setSearchQuery] = useState("")
-  const [date, setDate] = useState<Date | undefined>(undefined)
-  const [dateOpen, setDateOpen] = useState(false)
   const [suggestions, setSuggestions] = useState<TourSuggestion[]>([])
   const [showSuggestions, setShowSuggestions] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
@@ -79,7 +75,6 @@ export default function HeroCarousel() {
   const handleSearch = () => {
     const params = new URLSearchParams()
     if (searchQuery.trim()) params.set("search", searchQuery.trim())
-    if (date) params.set("date", format(date, "yyyy-MM-dd"))
     const query = params.toString()
     router.push(query ? `/tour?${query}` : "/tour")
   }
@@ -96,7 +91,7 @@ export default function HeroCarousel() {
           {/* Background image */}
           <div className="absolute inset-0 overflow-hidden">
             <img
-              src={heroImage.src}
+              src={image || heroImage.src}
               alt={heroImage.alt}
               className="absolute inset-0 h-full w-full object-cover"
             />
@@ -104,111 +99,50 @@ export default function HeroCarousel() {
             <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(5,19,48,.6),rgba(8,27,67,.38)_47%,rgba(5,19,48,.6))]" />
           </div>
 
-          {/* Content */}
+          {/* Content: one headline + a single pill search bar */}
           <div className="relative mx-auto flex min-h-[570px] max-w-5xl flex-col items-center justify-center px-5 pb-12 pt-5 text-center sm:min-h-[620px] lg:min-h-[650px]">
-            <h1 className="max-w-3xl font-serif text-[2.9rem] font-semibold leading-[.98] tracking-[-.035em] text-white drop-shadow-sm sm:text-6xl lg:text-[4.65rem]">
-              Rome is yours<br />to explore.
+            <h1 className="max-w-4xl font-serif text-[2.6rem] font-semibold leading-[1.02] tracking-[-.03em] text-white drop-shadow-md sm:text-6xl lg:text-[4.25rem]">
+              Rome is yours to explore
             </h1>
 
-            <p className="mt-5 max-w-xl text-base font-normal leading-relaxed text-white/95 sm:text-xl">
-              Book landmark tickets and guided tours with local experts.
-            </p>
-
             {/* Search bar */}
-            <div className="mt-9 w-full max-w-3xl text-left" ref={wrapperRef}>
-              <div className="relative rounded-xl bg-white p-2 shadow-[0_14px_34px_rgba(0,0,0,.25)] sm:p-2.5">
-                <div className="flex flex-col lg:flex-row lg:items-center gap-2 lg:gap-0">
-                  {/* Experience */}
-                  <div className="flex min-w-0 flex-1 items-center gap-3 px-3 py-2.5 sm:px-4">
-                    <Search className="h-5 w-5 shrink-0 text-[#252525]/70" strokeWidth={1.8} />
-                    <div className="min-w-0 flex-1">
-                      <label
-                        htmlFor="hero-search"
-                        className="block text-[13px] font-bold text-[#252525] leading-tight"
-                      >
-                        Experience
-                      </label>
-                      <input
-                        id="hero-search"
-                        type="text"
-                        value={searchQuery}
-                        onChange={(e) => setSearchQuery(e.target.value)}
-                        onFocus={() => {
-                          if (suggestions.length > 0) setShowSuggestions(true)
-                        }}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter") handleSearch()
-                        }}
-                        placeholder="Search tours and landmarks"
-                        className="w-full bg-transparent text-sm text-ink placeholder:text-ink/45 focus:outline-none"
-                      />
-                    </div>
-                  </div>
-
-                  <span
-                    aria-hidden="true"
-                    className="hidden h-11 w-px shrink-0 bg-[#252525]/20 lg:block"
+            <div className="mt-8 w-full max-w-[560px] text-left" ref={wrapperRef}>
+              <div className="relative">
+                <form
+                  role="search"
+                  onSubmit={(e) => {
+                    e.preventDefault()
+                    handleSearch()
+                  }}
+                  className="flex items-center gap-2 rounded-full bg-white p-1.5 pl-5 shadow-[0_14px_34px_rgba(0,0,0,.28)] sm:p-2 sm:pl-6"
+                >
+                  <Search className="h-5 w-5 shrink-0 text-[#252525]/75" strokeWidth={2} aria-hidden="true" />
+                  <label htmlFor="hero-search" className="sr-only">
+                    Find places and things to do
+                  </label>
+                  <input
+                    id="hero-search"
+                    type="search"
+                    autoComplete="off"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    onFocus={() => {
+                      if (suggestions.length > 0) setShowSuggestions(true)
+                    }}
+                    placeholder="Find places and things to do"
+                    className="min-w-0 flex-1 bg-transparent py-2.5 text-base text-ink placeholder:text-ink/50 focus:outline-none [&::-webkit-search-cancel-button]:hidden"
                   />
-
-                  {/* When */}
-                  <Popover open={dateOpen} onOpenChange={setDateOpen}>
-                    <PopoverTrigger asChild>
-                      <button
-                        type="button"
-                        className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-left transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3063a6]/45 sm:px-4 lg:w-[210px]"
-                      >
-                        <CalendarDays className="h-5 w-5 shrink-0 text-[#252525]/70" strokeWidth={1.8} />
-                        <span className="min-w-0 flex-1">
-                          <span className="block text-[13px] font-bold text-[#252525] leading-tight">
-                            Date
-                          </span>
-                          <span className="block truncate text-sm text-ink/55">
-                            {date ? format(date, "EEE, d MMM yyyy") : "Choose a date"}
-                          </span>
-                        </span>
-                        <ChevronDown className="w-4 h-4 text-ink/45 shrink-0" />
-                      </button>
-                    </PopoverTrigger>
-                    <PopoverContent align="start" className="w-auto p-0">
-                      <Calendar
-                        mode="single"
-                        selected={date}
-                        onSelect={(d) => {
-                          setDate(d)
-                          setDateOpen(false)
-                        }}
-                        disabled={{ before: new Date() }}
-                        autoFocus
-                      />
-                      {date && (
-                        <div className="border-t p-2">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setDate(undefined)
-                              setDateOpen(false)
-                            }}
-                            className="w-full rounded-lg px-3 py-2 text-sm text-ink/70 hover:bg-cream/70 transition-colors"
-                          >
-                            Clear date
-                          </button>
-                        </div>
-                      )}
-                    </PopoverContent>
-                  </Popover>
-
                   <button
-                    onClick={handleSearch}
-                    className="inline-flex w-full shrink-0 items-center justify-center gap-2 rounded-lg bg-[#3063a6] px-6 py-3.5 text-[15px] font-bold text-white shadow-sm transition-colors hover:bg-[#193c6b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#3063a6] lg:w-auto"
+                    type="submit"
+                    className="inline-flex shrink-0 items-center justify-center rounded-full bg-[#3063a6] px-6 py-3 text-[15px] font-bold text-white shadow-sm transition-colors hover:bg-[#193c6b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3063a6]/50 focus-visible:ring-offset-2 sm:px-8"
                   >
-                    Find tours
-                    <ArrowRight size={18} />
+                    Search
                   </button>
-                </div>
+                </form>
 
                 {/* Suggestions Dropdown */}
                 {showSuggestions && (isLoading || suggestions.length > 0) && (
-                  <div className="absolute top-full left-0 right-0 mt-2 bg-white rounded-2xl shadow-xl overflow-hidden z-1000 max-h-[400px] overflow-y-auto">
+                  <div className="absolute top-full left-0 right-0 mt-2 bg-white rounded-3xl shadow-xl overflow-hidden z-1000 max-h-[400px] overflow-y-auto">
                     <div className="p-2">
                       {isLoading ? (
                         <div className="flex items-center justify-center py-8">

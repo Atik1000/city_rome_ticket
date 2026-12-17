@@ -5,7 +5,8 @@ import AmbientParticles from "@/components/animation/ambient-particles"
 import { Reveal } from "@/components/animation/reveal"
 import { gsap, useGSAP, prefersReducedMotion } from "@/components/animation/gsap"
 
-export default function VideoBackgroundPage() {
+/** `image`, chosen in the admin, replaces the background video when set. */
+export default function VideoBackgroundPage({ image }: { image?: string } = {}) {
   const sectionRef = useRef<HTMLElement>(null)
 
   // Gentle scrub parallax on the background video while the section crosses the viewport
@@ -35,15 +36,24 @@ export default function VideoBackgroundPage() {
   return (
     <main ref={sectionRef} className="relative w-full min-h-[70vh] overflow-hidden">
       {/* Video background (slightly oversized so the parallax never shows edges) */}
-      <video
-        data-parallax-media
-        className="absolute inset-0 w-full h-full object-cover brightness-50 scale-[1.16] will-change-transform"
-        src="/s_tour.mp4"
-        autoPlay
-        muted
-        loop
-        playsInline
-      />
+      {image ? (
+        <img
+          data-parallax-media
+          src={image}
+          alt=""
+          className="absolute inset-0 w-full h-full object-cover brightness-50 scale-[1.16] will-change-transform"
+        />
+      ) : (
+        <video
+          data-parallax-media
+          className="absolute inset-0 w-full h-full object-cover brightness-50 scale-[1.16] will-change-transform"
+          src="/s_tour.mp4"
+          autoPlay
+          muted
+          loop
+          playsInline
+        />
+      )}
 
       {/* Warm espresso overlay */}
       <div className="absolute inset-0 bg-gradient-to-b from-espresso/80 via-espresso/40 to-espresso/85" />

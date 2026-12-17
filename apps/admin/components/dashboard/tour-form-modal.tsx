@@ -15,7 +15,12 @@ import {
     MapPin,
     Edit2,
     Landmark,
-    UserRound
+    UserRound,
+    ChevronLeft,
+    ChevronRight,
+    Star,
+    Headphones,
+    Users
 } from 'lucide-react'
 import { ModalHeader, AlertModalHeader } from '@/components/dashboard/modal-header'
 import { Button } from '@/components/ui/button'
@@ -66,12 +71,31 @@ const initialFormState = {
     contact_name: '',
     contact_whatsapp: '',
     contact_email: '',
-    skip_the_line: true,
+    skip_the_line: false,
     free_cancellation: true,
     pickup_included: false,
-    duration_hours_min: '' as any,
-    duration_hours_max: '' as any,
+    guide_type: 'live' as 'live' | 'audio',
+    duration_min_h: '',
+    duration_min_m: '',
+    duration_max_h: '',
+    duration_max_m: '',
     is_active: true,
+}
+
+/** 2.5 -> { h: "2", m: "30" }, 0.75 -> { h: "", m: "45" }; null -> empty boxes. */
+const splitHours = (value: number | null | undefined) => {
+    if (value === null || value === undefined) return { h: '', m: '' }
+    const total = Math.round(value * 60)
+    const h = Math.floor(total / 60)
+    const m = total % 60
+    return { h: h ? String(h) : '', m: m ? String(m) : '' }
+}
+
+/** Hours + minutes boxes -> decimal hours, or null (clears the value) when both are empty. */
+const joinHours = (h: string, m: string): number | null => {
+    if (h.trim() === '' && m.trim() === '') return null
+    const minutes = (Number(h) || 0) * 60 + (Number(m) || 0)
+    return Math.round((minutes / 60) * 10000) / 10000
 }
 
 export function TourFormModal({ open, onOpenChange, tour, onSaved }: TourFormModalProps) {
@@ -128,11 +152,14 @@ export function TourFormModal({ open, onOpenChange, tour, onSaved }: TourFormMod
                 contact_name: tour.contact_name || '',
                 contact_whatsapp: tour.contact_whatsapp || '',
                 contact_email: tour.contact_email || '',
-                skip_the_line: tour.skip_the_line ?? true,
+                skip_the_line: tour.skip_the_line ?? false,
                 free_cancellation: tour.free_cancellation ?? true,
                 pickup_included: tour.pickup_included ?? false,
-                duration_hours_min: tour.duration_hours_min ?? '',
-                duration_hours_max: tour.duration_hours_max ?? '',
+                guide_type: tour.guide_type === 'audio' ? 'audio' : 'live',
+                duration_min_h: splitHours(tour.duration_hours_min).h,
+                duration_min_m: splitHours(tour.duration_hours_min).m,
+                duration_max_h: splitHours(tour.duration_hours_max).h,
+                duration_max_m: splitHours(tour.duration_hours_max).m,
                 is_active: tour.is_active ?? true,
             })
             setHighlights(tour.highlights || [])
@@ -195,8 +222,9 @@ export function TourFormModal({ open, onOpenChange, tour, onSaved }: TourFormMod
 
             const parseNumber = (val: any) => (val === '' || val === null || val === undefined) ? 0 : Number(val)
 
+            const { duration_min_h, duration_min_m, duration_max_h, duration_max_m, ...fields } = formData
             const payload = {
-                ...formData,
+                ...fields,
                 adult_age_min: parseNumber(formData.adult_age_min),
                 adult_age_max: parseNumber(formData.adult_age_max),
                 child_age_min: parseNumber(formData.child_age_min),
@@ -205,9 +233,9 @@ export function TourFormModal({ open, onOpenChange, tour, onSaved }: TourFormMod
                 infant_age_max: parseNumber(formData.infant_age_max),
                 youth_age_min: parseNumber(formData.youth_age_min),
                 youth_age_max: parseNumber(formData.youth_age_max),
-                // Optional: an empty box is sent as "" and clears the value.
-                duration_hours_min: formData.duration_hours_min,
-                duration_hours_max: formData.duration_hours_max,
+                // Optional: empty boxes are sent as null and clear the value.
+                duration_hours_min: joinHours(duration_min_h, duration_min_m),
+                duration_hours_max: joinHours(duration_max_h, duration_max_m),
                 highlights,
                 includes,
                 excludes,
@@ -296,9 +324,10 @@ export function TourFormModal({ open, onOpenChange, tour, onSaved }: TourFormMod
                 </div>
                 <div className="flex flex-wrap gap-2">
                     {items.map((item, idx) => (
-                        <Badge key={idx} variant="secondary" className="flex items-center gap-1 py-1 px-3">
-                            {item}
-                            <button type="button" onClick={() => removeFromArray(setter, idx)} className="hover:text-destructive">
+                        // Long items wrap inside the chip instead of running off the screen.
+                        <Badge key={idx} variant="secondary" className="flex max-w-full items-start gap-1.5 py-1 px-3 whitespace-normal break-words text-left">
+                            <span className="min-w-0">{item}</span>
+                            <button type="button" onClick={() => removeFromArray(setter, idx)} aria-label={`Remove ${item}`} className="mt-0.5 shrink-0 cursor-pointer hover:text-destructive">
                                 <Trash2 size={12} />
                             </button>
                         </Badge>
@@ -306,6 +335,16 @@ export function TourFormModal({ open, onOpenChange, tour, onSaved }: TourFormMod
                 </div>
             </Card>
         )
+    }
+
+    // The first image is the tour's primary picture; the rest follow in this order.
+    const moveImage = (from: number, to: number) => {
+        if (to < 0 || to >= uploadedImages.length || from === to) return
+        const next = [...uploadedImages]
+        const [img] = next.splice(from, 1)
+        next.splice(to, 0, img)
+        setUploadedImages(next)
+        updateLocalStorage(next)
     }
 
     const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -465,31 +504,74 @@ export function TourFormModal({ open, onOpenChange, tour, onSaved }: TourFormMod
                                     </div>
                                 </Card>
 
-                                {/* Image Previews */}
+                                {/* Image Previews: first = primary picture, arrows set the order */}
                                 {uploadedImages.length > 0 && (
-                                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4 mt-4">
-                                        {uploadedImages.map((img) => (
-                                            <div key={img.id} className="relative group aspect-square rounded-lg overflow-hidden border border-border bg-secondary shadow-sm">
-                                                <img
-                                                    src={img.file}
-                                                    alt="Tour preview"
-                                                    className="w-full h-full object-fixed transition-transform group-hover:scale-105"
-                                                />
-                                                <button
-                                                    type="button"
-                                                    onClick={() => handleImageDelete(img.id)}
-                                                    disabled={deletingImageId === img.id}
-                                                    className={`cursor-pointer absolute top-2 right-2 p-1.5 bg-destructive/90 text-white rounded-full opacity-100 transition-opacity shadow-lg hover:bg-destructive ${deletingImageId === img.id ? 'cursor-not-allowed' : ''}`}
+                                    <>
+                                        <p className="text-xs text-muted-foreground mt-4">
+                                            The first image is the primary picture on the website. Use the arrows to change the order.
+                                        </p>
+                                        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4 mt-2">
+                                            {uploadedImages.map((img, index) => (
+                                                <div
+                                                    key={img.id}
+                                                    className={`relative group aspect-square rounded-lg overflow-hidden border bg-secondary shadow-sm ${index === 0 ? 'border-gold ring-2 ring-gold/60' : 'border-border'}`}
                                                 >
-                                                    {deletingImageId === img.id ? (
-                                                        <Loader2 size={14} className="animate-spin" />
+                                                    <img
+                                                        src={img.file}
+                                                        alt={index === 0 ? 'Primary tour picture' : `Tour picture ${index + 1}`}
+                                                        className="w-full h-full object-cover"
+                                                    />
+                                                    {index === 0 ? (
+                                                        <span className="absolute top-2 left-2 inline-flex items-center gap-1 rounded-full bg-primary px-2 py-0.5 text-[11px] font-semibold text-primary-foreground shadow">
+                                                            <Star size={11} className="fill-current" /> Primary
+                                                        </span>
                                                     ) : (
-                                                        <X size={14} />
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => moveImage(index, 0)}
+                                                            className="cursor-pointer absolute top-2 left-2 inline-flex items-center gap-1 rounded-full bg-black/60 px-2 py-0.5 text-[11px] font-semibold text-white shadow hover:bg-black/80"
+                                                        >
+                                                            <Star size={11} /> Make primary
+                                                        </button>
                                                     )}
-                                                </button>
-                                            </div>
-                                        ))}
-                                    </div>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => handleImageDelete(img.id)}
+                                                        disabled={deletingImageId === img.id}
+                                                        aria-label={`Delete picture ${index + 1}`}
+                                                        className={`cursor-pointer absolute top-2 right-2 p-1.5 bg-destructive/90 text-white rounded-full shadow-lg hover:bg-destructive ${deletingImageId === img.id ? 'cursor-not-allowed' : ''}`}
+                                                    >
+                                                        {deletingImageId === img.id ? (
+                                                            <Loader2 size={14} className="animate-spin" />
+                                                        ) : (
+                                                            <X size={14} />
+                                                        )}
+                                                    </button>
+                                                    <div className="absolute inset-x-0 bottom-0 flex items-center justify-between bg-gradient-to-t from-black/70 to-transparent px-2 pb-2 pt-6">
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => moveImage(index, index - 1)}
+                                                            disabled={index === 0}
+                                                            aria-label={`Move picture ${index + 1} earlier`}
+                                                            className="cursor-pointer rounded-full bg-white/90 p-1 text-foreground shadow disabled:cursor-not-allowed disabled:opacity-30"
+                                                        >
+                                                            <ChevronLeft size={14} />
+                                                        </button>
+                                                        <span className="text-xs font-semibold text-white tabular-nums">{index + 1}</span>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => moveImage(index, index + 1)}
+                                                            disabled={index === uploadedImages.length - 1}
+                                                            aria-label={`Move picture ${index + 1} later`}
+                                                            className="cursor-pointer rounded-full bg-white/90 p-1 text-foreground shadow disabled:cursor-not-allowed disabled:opacity-30"
+                                                        >
+                                                            <ChevronRight size={14} />
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </>
                                 )}
                             </div>
 
@@ -498,7 +580,11 @@ export function TourFormModal({ open, onOpenChange, tour, onSaved }: TourFormMod
                                 <Label className="text-lg font-bold flex items-center gap-2">
                                     <MapPin className="text-primary" size={20} />
                                     Meeting Location Point
+                                    <span className="text-sm font-normal text-muted-foreground">(optional)</span>
                                 </Label>
+                                <p className="text-xs text-muted-foreground -mt-2">
+                                    Leave empty to hide the meeting point on the website.
+                                </p>
                                 <div className="space-y-2">
                                     <Label htmlFor="meeting-line">Location line</Label>
                                     <Input
@@ -776,35 +862,72 @@ export function TourFormModal({ open, onOpenChange, tour, onSaved }: TourFormMod
                                     </div>
 
                                     <div className="space-y-2 p-3 bg-secondary/30 rounded-lg">
-                                        <Label htmlFor="duration-hours-min">Duration (Hours)</Label>
-                                        <div className="flex items-center gap-2">
-                                            <Input
-                                                id="duration-hours-min"
-                                                type="number"
-                                                min="0"
-                                                step="0.5"
-                                                inputMode="decimal"
-                                                placeholder="Min, e.g. 2"
-                                                aria-label="Minimum duration in hours"
-                                                value={formData.duration_hours_min}
-                                                onChange={e => setFormData({ ...formData, duration_hours_min: e.target.value })}
-                                                className="border-border bg-background"
-                                            />
-                                            <span className="text-muted-foreground" aria-hidden="true">–</span>
-                                            <Input
-                                                type="number"
-                                                min="0"
-                                                step="0.5"
-                                                inputMode="decimal"
-                                                placeholder="Max, e.g. 3"
-                                                aria-label="Maximum duration in hours"
-                                                value={formData.duration_hours_max}
-                                                onChange={e => setFormData({ ...formData, duration_hours_max: e.target.value })}
-                                                className="border-border bg-background"
-                                            />
+                                        <Label>Guide</Label>
+                                        <div role="radiogroup" aria-label="Guide" className="grid grid-cols-2 gap-2">
+                                            {([
+                                                { value: 'live', label: 'Guide: English', hint: 'Live tour guide', icon: Users },
+                                                { value: 'audio', label: 'Audio guide', hint: 'Self-guided with audio', icon: Headphones },
+                                            ] as const).map(({ value, label, hint, icon: Icon }) => (
+                                                <button
+                                                    key={value}
+                                                    type="button"
+                                                    role="radio"
+                                                    aria-checked={formData.guide_type === value}
+                                                    onClick={() => setFormData({ ...formData, guide_type: value })}
+                                                    className={`cursor-pointer flex items-start gap-2 rounded-lg border p-2.5 text-left transition-colors ${formData.guide_type === value ? 'border-primary bg-primary/10' : 'border-border bg-background hover:bg-secondary/60'}`}
+                                                >
+                                                    <Icon size={16} className="mt-0.5 shrink-0 text-primary" />
+                                                    <span>
+                                                        <span className="block text-sm font-semibold text-foreground">{label}</span>
+                                                        <span className="block text-xs text-muted-foreground">{hint}</span>
+                                                    </span>
+                                                </button>
+                                            ))}
+                                        </div>
+                                    </div>
+
+                                    <div className="space-y-2 p-3 bg-secondary/30 rounded-lg md:col-span-2">
+                                        <Label htmlFor="duration-min-h">Duration</Label>
+                                        <div className="flex flex-wrap items-center gap-2">
+                                            {([
+                                                ['min', 'From'],
+                                                ['max', 'To'],
+                                            ] as const).map(([which, word], i) => (
+                                                <div key={which} className="flex items-center gap-2">
+                                                    {i === 1 && <span className="text-muted-foreground" aria-hidden="true">–</span>}
+                                                    <span className="text-xs text-muted-foreground w-9">{word}</span>
+                                                    <Input
+                                                        id={`duration-${which}-h`}
+                                                        type="number"
+                                                        min="0"
+                                                        max="240"
+                                                        step="1"
+                                                        inputMode="numeric"
+                                                        placeholder="0"
+                                                        aria-label={`${which === 'min' ? 'Minimum' : 'Maximum'} duration, hours`}
+                                                        value={formData[`duration_${which}_h` as const]}
+                                                        onChange={e => setFormData({ ...formData, [`duration_${which}_h` as const]: e.target.value })}
+                                                        className="border-border bg-background w-20"
+                                                    />
+                                                    <span className="text-sm text-muted-foreground">h</span>
+                                                    <Input
+                                                        type="number"
+                                                        min="0"
+                                                        max="59"
+                                                        step="5"
+                                                        inputMode="numeric"
+                                                        placeholder="0"
+                                                        aria-label={`${which === 'min' ? 'Minimum' : 'Maximum'} duration, minutes`}
+                                                        value={formData[`duration_${which}_m` as const]}
+                                                        onChange={e => setFormData({ ...formData, [`duration_${which}_m` as const]: e.target.value })}
+                                                        className="border-border bg-background w-20"
+                                                    />
+                                                    <span className="text-sm text-muted-foreground">min</span>
+                                                </div>
+                                            ))}
                                         </div>
                                         <p className="text-xs text-muted-foreground">
-                                            Shown as &ldquo;2 - 3 hours&rdquo;. Fill one box for a fixed duration.
+                                            Shown as &ldquo;2h - 2h 30m&rdquo;. Fill only &ldquo;From&rdquo; for a fixed duration.
                                         </p>
                                     </div>
                                 </div>

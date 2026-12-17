@@ -97,9 +97,10 @@ export default function TimesPage() {
     type: 'success'
   })
 
-  const fetchTimes = useCallback(async () => {
+  // A silent refresh keeps the list on screen (no loader) after a change.
+  const fetchTimes = useCallback(async (silent = false) => {
     try {
-      setIsLoading(true)
+      if (!silent) setIsLoading(true)
       const token = getCookie('access_token')
       if (token && dateId) {
         const response = await getTourTimes(token, dateId)
@@ -130,14 +131,9 @@ export default function TimesPage() {
 
       await deleteTourTime(token, dateId, idToDelete)
 
-      setAlertConfig({
-        show: true,
-        title: 'Success',
-        message: 'Time slot deleted successfully.',
-        type: 'success'
-      })
-
-      fetchTimes()
+      // Remove it in place; no page reload or success pop-up needed.
+      setTimeSlots(prev => prev.filter(slot => slot.id.toString() !== idToDelete))
+      fetchTimes(true)
     } catch (err: any) {
       let errorMessage = 'Failed to delete time slot. Please try again.'
       if (err) {
@@ -178,7 +174,7 @@ export default function TimesPage() {
         <Card className="p-8 max-w-md border-border">
           <AlertCircle className="h-12 w-12 text-destructive mx-auto mb-4" />
           <h2 className="text-xl font-bold mb-2">{error}</h2>
-          <Button onClick={fetchTimes} className="mt-4">
+          <Button onClick={() => fetchTimes()} className="mt-4">
             Try Again
           </Button>
         </Card>
@@ -368,7 +364,7 @@ export default function TimesPage() {
           setTimeModalOpen(false)
           setEditingTime(null)
         }}
-        onSave={fetchTimes}
+        onSave={() => fetchTimes(true)}
         mode={editingTime ? 'edit' : 'create'}
         tourDateId={dateId}
         initialData={editingTime}

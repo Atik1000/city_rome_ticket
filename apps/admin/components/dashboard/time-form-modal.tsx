@@ -13,7 +13,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { createTourTime, updateTourTime, TourTime } from '@/app/lib/api'
+import { createTourTime, updateTourTime, apiErrorMessage, TourTime } from '@/app/lib/api'
 import { getCookie } from '@/app/lib/cookies'
 import {
   AlertDialog,
@@ -120,14 +120,7 @@ export function TimeFormModal({
         })
       }
     } catch (err: any) {
-      let errorMessage = 'Something went wrong. Please try again.'
-      if (err) {
-        const errorDetails = Object.entries(err).map(([key, value]) => {
-          if (Array.isArray(value)) return `${key}: ${value.join(', ')}`
-          return `${key}: ${value}`
-        }).join('\n')
-        errorMessage = errorDetails || errorMessage
-      }
+      const errorMessage = apiErrorMessage(err, 'Something went wrong. Please try again.')
       setAlertConfig({
         show: true,
         title: 'Error',
